@@ -60,6 +60,50 @@ def ask(body: AskIn) -> dict:
     }
 
 
+@app.get("/trace/{query_id}")
+def trace(query_id: int) -> dict:
+    """'답을 찾은 과정': DB에 이미 저장된 값만 보여 준다(파일명만, 절대 경로·키 없음)."""
+    with _lock:
+        c = conn()
+        a = c.execute("SELECT * FROM answers WHERE query_id = ?", (query_id,)).fetchone()
+        if a is None:
+            raise HTTPException(status_code=404, detail="기록이 없습니다")
+        rows = c.execute(
+            """SELECT r.rank, r.method, r.dense_cos, r.cited_marker, d.path AS doc, ch.line_start, ch.line_end,
+                      ch.page_start, ch.page_end
+               FROM retrievals r JOIN chunks ch ON ch.id = r.chunk_id JOIN documents d ON d.id = ch.document_id
+               WHERE r.query_id = ? ORDER BY r.rank""", (query_id,)).fetchall()
+        tools = c.execute(
+            """SELECT t.tool_name, t.args_json, d.path AS doc FROM tool_calls t
+               LEFT JOIN documents d ON d.id = t.source_document_id WHERE t.query_id = ?""", (query_id,)).fetchall()
+        route = c.execute("SELECT predicted_qtype FROM queries WHERE id = ?", (query_id,)).fetchone()[0]
+    cos1 = rows[0]["dense_cos"] if rows else None
+    tau = settings.refuse_cos_tau
+    reason = a["refuse_reason"]
+    return {
+        "route": route,
+        "retrieval": {
+            "engine": "AutoRAG Agent lite retrieve" if settings.retriever == "agent_cli" else f"AutoRAG Agent MinSync {settings.method}",
+            "method": rows[0]["method"] if rows else None,
+            "retrieval_ms": a["retrieval_ms"],
+            "depth": len(rows),
+            "top": [{"rank": r["rank"], "doc": r["doc"], "line_start": r["line_start"], "line_end": r["line_end"],
+                     "page_start": r["page_start"], "page_end": r["page_end"]} for r in rows[:3]],
+        },
+        "generation": {"model": a["model"], "input_tokens": a["input_tokens"], "output_tokens": a["output_tokens"],
+                       "latency_ms": a["latency_ms"], "error_code": a["error_code"]},
+        "guards": {
+            "cos1": cos1, "tau": tau,
+            "low_cos": reason == "low_cos",
+            "not_found": reason == "not_found",
+            "citation_ok": None if reason in ("not_found", "upstream_error", "low_cos") or a["model"] is None else reason != "bad_citation",
+            "cited": [r["rank"] for r in rows if r["cited_marker"]],
+            "tools": [{"tool": t["tool_name"], "args": t["args_json"], "doc": t["doc"]} for t in tools],
+            "refused": bool(a["refused"]), "refuse_reason": reason,
+        },
+    }
+
+
 class TtsIn(BaseModel):
     text: str
 

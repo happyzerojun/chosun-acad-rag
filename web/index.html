@@ -136,6 +136,16 @@
     form.send .mic[aria-pressed="true"] { background: #E5322D; border-color: #E5322D; color: #fff; }
     .via { display: block; margin-top: 4px; font-size: 11px; color: var(--accent-light); text-align: right; }
     .rec-note { padding: 0 12px 8px; font-size: 13px; color: var(--sub); background: var(--card); }
+    details.trace { margin-top: 8px; border-top: 1px solid var(--line); padding-top: 8px; font-size: 13px; }
+    details.trace summary { cursor: pointer; min-height: 32px; display: flex; align-items: center; font-weight: 600; color: var(--accent); list-style: none; }
+    details.trace summary::before { content: "▸"; margin-right: 6px; transition: transform 200ms; }
+    details.trace[open] summary::before { transform: rotate(90deg); }
+    .steps { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 8px; }
+    .steps li { display: grid; grid-template-columns: 22px 1fr; gap: 8px; }
+    .steps .n { width: 22px; height: 22px; border-radius: 50%; background: var(--accent); color: #fff; font: 600 12px var(--font); display: flex; align-items: center; justify-content: center; }
+    .steps b { display: block; font-weight: 600; }
+    .steps span { color: var(--sub); }
+    .ok { color: var(--accent); font-weight: 600; } .ng { color: #8A1712; font-weight: 600; }
     [hidden] { display: none !important; }
 
     @media (max-width: 760px) {
@@ -296,13 +306,13 @@
         return `<div class="bubble warn" role="status"><h3>학교 공식 안내에서 찾지 못했습니다</h3>
           <p>${esc(REASONS[d.refuse_reason] || "근거를 확인하지 못했습니다.")}</p>
           <ul><li>${esc(c.office)} ${esc(c.phone)}</li><li>${esc(c.fallback)}</li></ul>
-          <button class="speak" type="button" aria-pressed="false" data-say="${esc(`학교 공식 안내에서 찾지 못했습니다. ${c.office} ${c.phone} 또는 ${c.fallback}에 문의하세요.`)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg>읽어 주기</button>${metaLine(d)}</div>
+          <button class="speak" type="button" aria-pressed="false" data-say="${esc(`학교 공식 안내에서 찾지 못했습니다. ${c.office} ${c.phone} 또는 ${c.fallback}에 문의하세요.`)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg>읽어 주기</button>${metaLine(d)}<details class="trace" data-qid="${d.query_id}"><summary>답을 찾은 과정</summary><div class="trace-body">불러오는 중</div></details></div>
           ${d.sources.map(s => sourceCard(s, id)).join("")}`;
       }
       const markers = new Set(d.sources.map(s => String(s.marker)));
       return `<div class="bubble"><p class="label">답 · ${esc(d.basis_year)}학년도 기준</p>
           <div class="answer-body">${renderAnswer(d.answer, markers, id)}</div>
-          <button class="speak" type="button" aria-pressed="false" data-say="${esc(d.answer)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg>읽어 주기</button>${metaLine(d)}</div>
+          <button class="speak" type="button" aria-pressed="false" data-say="${esc(d.answer)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg>읽어 주기</button>${metaLine(d)}<details class="trace" data-qid="${d.query_id}"><summary>답을 찾은 과정</summary><div class="trace-body">불러오는 중</div></details></div>
         ${d.sources.map(s => sourceCard(s, id)).join("")}`;
     }
 
@@ -460,6 +470,34 @@
       note("듣는 중입니다. 다 말했으면 마이크를 다시 누르세요.");
     }
     $("#mic").addEventListener("click", toggleMic);
+
+
+    // ---------- 답을 찾은 과정(DB에 저장된 값만, GET /trace) ----------
+    const sec = ms => ms == null ? "기록 없음" : `${(ms / 1000).toFixed(1)}초`;
+    function traceHTML(t) {
+      const r = t.retrieval, g = t.generation, k = t.guards;
+      const top = r.top.map(x => `${esc(x.doc)} ${esc(range(x.line_start, x.line_end, "줄"))}`).join(", ") || "검색 결과 없음";
+      const cos = k.cos1 == null ? "계산 안 함"
+        : `${k.cos1.toFixed(3)} ${k.cos1 >= k.tau ? "≥" : "<"} τ ${k.tau} <span class="${k.cos1 >= k.tau ? "ok" : "ng"}">${k.cos1 >= k.tau ? "통과" : "거절"}</span>`;
+      const cite = k.citation_ok == null ? "해당 없음(생성 답 없음)"
+        : `${k.citation_ok ? '<span class="ok">통과</span>' : '<span class="ng">실패</span>'} (인용 [${[...k.cited, ...k.tools.map((_, i) => "T" + (i + 1))].join(", ") || "없음"}], 답의 숫자가 인용 원문·표 조회 결과에 있는지 대조)`;
+      const tools = k.tools.length ? k.tools.map(x => `${esc(x.tool)} → ${esc(x.doc || "")}`).join(", ") : "사용 안 함";
+      return `<ol class="steps">
+        <li><span class="n">1</span><div><b>${esc(r.engine)} 호출</b><span>방식 ${esc(r.method || "-")}, 검색 ${sec(r.retrieval_ms)}, ${r.depth}개 기록. 상위 3개: ${top}</span></div></li>
+        <li><span class="n">2</span><div><b>Qwen 호출</b><span>${g.model ? `${esc(g.model)}, 입력 ${g.input_tokens}토큰 / 출력 ${g.output_tokens}토큰, 전체 ${sec(g.latency_ms)}` : "호출 안 함"}${g.error_code ? `, 오류 ${esc(g.error_code)}` : ""}</span></div></li>
+        <li><span class="n">3</span><div><b>장치 3개 판정</b><span>거절 검증(1위 근거 bge-m3 코사인): ${cos}<br>모델 NOT_FOUND: ${k.not_found ? '<span class="ng">예</span>' : "아니요"}<br>인용 검증: ${cite}<br>표 조회 도구: ${tools}</span></div></li>
+      </ol>`;
+    }
+    log.addEventListener("toggle", async e => {
+      const det = e.target;
+      if (!det.matches || !det.matches("details.trace") || !det.open || det.dataset.loaded) return;
+      try {
+        const r = await fetch(`/trace/${det.dataset.qid}`);
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        det.querySelector(".trace-body").innerHTML = traceHTML(await r.json());
+        det.dataset.loaded = "1";
+      } catch (err) { det.querySelector(".trace-body").textContent = `과정을 불러오지 못했습니다(${err.message}).`; }
+    }, true);
 
     fetch("/meta").then(r => r.ok ? r.json() : null).then(m => { if (m && m.model) model = m.model; }).catch(() => {});
     fetch("/school").then(r => r.ok ? r.json() : null).then(s => {
