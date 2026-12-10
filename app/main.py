@@ -138,6 +138,17 @@ def eval_summary() -> str:
     return path.read_text(encoding="utf-8") if path.exists() else "아직 측정 요약이 없습니다."
 
 
+@app.get("/grad-table")
+def grad_table() -> dict:
+    """공개 졸업이수최소학점표(CSV) 전체. '내 정보' 계산은 브라우저에서 하고 개인 값은 서버로 받지 않는다."""
+    from app import tools
+    keep = ("admission_year", "college", "unit", "condition", "min_total_credits", "liberal_credits",
+            "single_major_credits", "single_residual_credits", "dual_main_major_credits", "dual_second_major_credits")
+    return {"title": "졸업이수최소학점표(입학년도별, CSV)", "doc": "B01_졸업이수최소학점표_본문.md",
+            "url": "https://acguide.chosun.ac.kr/acguide/9247/subview.do",
+            "rows": [{k: r[k] for k in keep} for r in tools.grad_rows()]}
+
+
 @app.get("/school")
 def school() -> dict:
     # 화면이 읽는 학교 설정(config/school.json). 문서 폴더 경로는 화면에 필요 없어 빼고 보낸다

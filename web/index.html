@@ -146,6 +146,18 @@
     .steps b { display: block; font-weight: 600; }
     .steps span { color: var(--sub); }
     .ok { color: var(--accent); font-weight: 600; } .ng { color: #8A1712; font-weight: 600; }
+    .chat-head .head-btn { margin-left: auto; width: auto; height: 36px; white-space: nowrap; min-height: 36px; padding: 0 12px; border: 1px solid rgba(255,255,255,.5); border-radius: 999px; background: transparent; color: #fff; font: 600 13px var(--font); cursor: pointer; }
+    .chat-head .head-btn + button { margin-left: 0; }
+    .profile { padding: 16px; background: var(--card); border-bottom: 1px solid var(--line); display: grid; gap: 10px; }
+    .profile label { display: grid; gap: 4px; font-size: 13px; font-weight: 600; color: var(--sub); }
+    .profile input, .profile select { height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 12px; background: #fff; font: 400 15px var(--font); color: var(--fg); }
+    .profile input:focus, .profile select:focus { outline: 2px solid var(--accent); border-color: transparent; }
+    .profile .row { display: flex; gap: 8px; }
+    .profile .row button { flex: 1; height: 44px; border-radius: 12px; font: 600 15px var(--font); cursor: pointer; }
+    .profile .save { border: 0; background: var(--accent); color: #fff; }
+    .profile .clear { border: 1px solid var(--line); background: #fff; color: var(--fg); }
+    .profile p { margin: 0; font-size: 12px; color: var(--sub); }
+    .big { font-size: 22px; font-weight: 800; letter-spacing: -0.02em; }
     [hidden] { display: none !important; }
 
     @media (max-width: 760px) {
@@ -239,8 +251,17 @@
       <svg aria-hidden="true" style="--face:#F3ECE0;--ray:#F3ECE0"><use href="#sun"/></svg>
       <div><b><span data-school="assistant_title">학사 도우미</span> · <span data-school="assistant_subtitle">공식 안내문 기반</span></b>
         <small data-school="demo_data_note">데모 데이터: 조선대학교 공개 학사 안내문 47건</small></div>
+      <button type="button" class="head-btn" id="me-btn" aria-expanded="false" aria-controls="profile">내 정보</button>
       <button type="button" id="close" aria-label="닫기">×</button>
     </div>
+    <form class="profile" id="profile" hidden>
+      <label>입학년도<select id="p-year"><option value="">선택</option></select></label>
+      <label>학과(전공)<input id="p-dept" list="p-depts" autocomplete="off" placeholder="예: 컴퓨터공학과"></label>
+      <datalist id="p-depts"></datalist>
+      <label>지금까지 이수 학점<input id="p-done" type="number" min="0" max="200" inputmode="numeric" placeholder="예: 98"></label>
+      <p>이 브라우저(localStorage)에만 저장하고 서버로 보내지 않습니다. 학번·이름·성적은 받지 않습니다.</p>
+      <div class="row"><button type="button" class="clear" id="p-clear">지우기</button><button type="submit" class="save">저장</button></div>
+    </form>
     <div class="log" id="log" aria-live="polite"></div>
     <form class="send" id="send-form">
       <label for="q" hidden>질문</label>
@@ -348,7 +369,8 @@
 
     function greet() {
       addMsg("bot", `<div class="bubble">${esc(school.greeting || "안녕하세요! 학사 규정을 물어보세요.")}</div>
-        ${chips((school.examples || []).map(x => ({ kind: x.kind, q: x.question })))}`);
+        ${chips((school.examples || []).map(x => ({ kind: x.kind, q: x.question })))}
+        <div class="chips"><button class="chip remain" type="button"><b>내 정보</b>내 남은 학점</button></div>`);
     }
 
     function openChat(open) {
@@ -368,6 +390,10 @@
     log.addEventListener("click", e => {
       const chip = e.target.closest(".chip[data-q]");
       if (chip) { ask(chip.dataset.q); return; }
+      if (e.target.closest(".chip.remain")) { remaining(); return; }
+      const pick = e.target.closest(".chip.pick-row");
+      if (pick) { const p = loadProfile(); if (p) { p.dept = pick.dataset.dept; saveProfile(p); } remaining(); return; }
+      if (e.target.closest(".chip.open-profile")) { toggleProfile(true); return; }
       const spk = e.target.closest(".speak");
       if (spk) { speak(spk); return; }
       const cite = e.target.closest("a.cite");
@@ -498,6 +524,82 @@
         det.dataset.loaded = "1";
       } catch (err) { det.querySelector(".trace-body").textContent = `과정을 불러오지 못했습니다(${err.message}).`; }
     }, true);
+
+
+    // ---------- 내 정보(브라우저에만 저장) + 내 남은 학점 ----------
+    const PKEY = "dazzi.profile";
+    let grad = null;
+    const loadProfile = () => { try { return JSON.parse(localStorage.getItem(PKEY) || "null"); } catch (e) { return null; } };
+    const saveProfile = v => { try { v ? localStorage.setItem(PKEY, JSON.stringify(v)) : localStorage.removeItem(PKEY); } catch (e) {} };
+    async function gradTable() {
+      if (!grad) { const r = await fetch("/grad-table"); if (!r.ok) throw new Error(`HTTP ${r.status}`); grad = await r.json(); }
+      return grad;
+    }
+    const ALIASES = [[/컴공|컴퓨터\s*공학/, "컴퓨터공학"], [/공대|공과\s*대학/, "공과대학"], [/인공지능/, "인공지능"], [/정보\s*보안/, "정보보안"]];
+    function matchRows(rows, year, dept) {
+      const yr = rows.filter(r => String(r.admission_year) === String(year));
+      const exact = yr.filter(r => r.unit + (r.condition ? ` ${r.condition}` : "") === dept || r.unit === dept);
+      if (exact.length) return exact;
+      const alias = ALIASES.find(([re]) => re.test(dept));
+      const key = alias ? alias[1] : dept.replace(/\s+/g, "");
+      return key ? yr.filter(r => (r.unit + r.college).replace(/\s+/g, "").includes(key)) : [];
+    }
+    const rowText = r => `${r.admission_year}학년도 입학 ${r.college ? r.college + " " : ""}${r.unit}${r.condition ? " " + r.condition : ""}: 졸업이수최소학점 ${r.min_total_credits}, 교양 ${r.liberal_credits}, 단일전공 시 전공 ${r.single_major_credits}·잔여 ${r.single_residual_credits}`
+      + (r.dual_main_major_credits && r.dual_main_major_credits !== "-" ? `, 복수전공 시 주전공 ${r.dual_main_major_credits}·복수전공 ${r.dual_second_major_credits}` : "");
+    async function remaining() {
+      const p = loadProfile();
+      if (!p) { toggleProfile(true); return; }
+      addMsg("me", "내 남은 학점");
+      const id = ++seq;
+      let t;
+      try { t = await gradTable(); } catch (e) { addMsg("bot", `<div class="bubble error">졸업학점 표를 불러오지 못했습니다(${esc(e.message)}).</div>`); return; }
+      const rows = matchRows(t.rows, p.year, p.dept);
+      if (rows.length !== 1) {
+        const opts = rows.length ? rows : t.rows.filter(r => String(r.admission_year) === String(p.year)).slice(0, 0);
+        addMsg("bot", `<div class="bubble ask-more"><h3>조건을 하나 더 알려 주세요</h3>
+          <div class="answer-body">${rows.length
+            ? `${esc(p.year)}학년도 입학 "${esc(p.dept)}"에 해당하는 표 행이 ${rows.length}개입니다. 해당하는 줄을 골라 주세요.`
+            : `졸업학점 표에 ${esc(p.year)}학년도 입학 "${esc(p.dept)}" 행이 없습니다. 내 정보에서 학과 이름을 목록에 있는 이름으로 골라 주세요.`}</div>
+          <div class="chips" style="margin-top:10px">${opts.map(r => { const v = r.unit + (r.condition ? ` ${r.condition}` : ""); return `<button class="chip pick-row" type="button" data-dept="${esc(v)}"><b>선택</b>${esc(v)}</button>`; }).join("")}
+            ${rows.length ? "" : '<button class="chip open-profile" type="button"><b>열기</b>내 정보 고치기</button>'}</div>
+          <div class="meta">표 조회 도구(브라우저 계산) · 개인 값은 서버로 보내지 않음</div></div>`);
+        return;
+      }
+      const r = rows[0], total = Number(r.min_total_credits), left = Math.max(0, total - Number(p.done));
+      addMsg("bot", `<div class="bubble"><p class="label">답 · ${esc(p.year)}학년도 입학 기준</p>
+          <div class="answer-body"><span class="big">졸업까지 ${left}학점 남음</span><br>졸업이수최소학점 ${total}학점에서 지금까지 이수한 ${esc(p.done)}학점을 뺐습니다 <a class="cite" href="#a${id}-src-T1" data-target="a${id}-src-T1" aria-label="근거 T1로 이동">T1</a>.<br>교양·전공 영역별 기준도 함께 채워야 하니 최종 확인은 학사팀·학교 공지를 확인하세요.</div>
+          <div class="meta">표 조회 도구(브라우저 계산) · 개인 값은 서버로 보내지 않음</div></div>
+        ${sourceCard({ kind: "tool", marker: "T1", doc: t.doc, title: t.title, url: t.url, text: rowText(r) }, id)}`);
+    }
+    function toggleProfile(open) {
+      const f = $("#profile");
+      f.hidden = !open;
+      $("#me-btn").setAttribute("aria-expanded", String(open));
+      if (!open) return;
+      const p = loadProfile() || {};
+      $("#p-year").value = p.year || ""; $("#p-dept").value = p.dept || ""; $("#p-done").value = p.done ?? "";
+      fillDepts();
+      $("#p-year").focus();
+    }
+    async function fillDepts() {
+      try {
+        const t = await gradTable(), y = $("#p-year").value;
+        const names = [...new Set(t.rows.filter(r => !y || String(r.admission_year) === y).map(r => r.unit + (r.condition ? ` ${r.condition}` : "")))];
+        $("#p-depts").innerHTML = names.map(n => `<option value="${esc(n)}">`).join("");
+      } catch (e) {}
+    }
+    [2026, 2025, 2024, 2023, 2022].forEach(y => $("#p-year").insertAdjacentHTML("beforeend", `<option value="${y}">${y}학년도</option>`));
+    $("#p-year").addEventListener("change", fillDepts);
+    $("#me-btn").addEventListener("click", () => toggleProfile($("#profile").hidden));
+    $("#p-clear").addEventListener("click", () => { saveProfile(null); toggleProfile(false); addMsg("bot", '<div class="bubble">내 정보를 이 브라우저에서 지웠습니다.</div>'); });
+    $("#profile").addEventListener("submit", e => {
+      e.preventDefault();
+      const v = { year: $("#p-year").value, dept: $("#p-dept").value.trim(), done: $("#p-done").value };
+      if (!v.year || !v.dept || v.done === "" || Number(v.done) < 0) { addMsg("bot", '<div class="bubble">입학년도, 학과, 이수 학점을 모두 넣어 주세요.</div>'); return; }
+      saveProfile(v);
+      toggleProfile(false);
+      addMsg("bot", `<div class="bubble">이 브라우저에 저장했습니다. 남은 학점을 볼까요?</div><div class="chips"><button class="chip remain" type="button"><b>내 정보</b>내 남은 학점</button></div>`);
+    });
 
     fetch("/meta").then(r => r.ok ? r.json() : null).then(m => { if (m && m.model) model = m.model; }).catch(() => {});
     fetch("/school").then(r => r.ok ? r.json() : null).then(s => {
