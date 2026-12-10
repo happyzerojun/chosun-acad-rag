@@ -1,0 +1,14 @@
+.env
+.env.*
+!.env.example
+data/
+*.db
+*.db-*
+*.hwp
+*.hwpx
+*.pdf
+*.docx
+*.xlsx
+*.zip
+__pycache__/
+.venv/
