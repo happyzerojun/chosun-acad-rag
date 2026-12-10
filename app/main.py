@@ -32,6 +32,12 @@ def health() -> dict:
     return {"status": "ok", "qwen_key_loaded": settings.qwen_api_key is not None}
 
 
+@app.get("/meta")
+def meta() -> dict:
+    # 화면 하단 표시용(검색·생성 출처). 키는 내보내지 않는다
+    return {"model": settings.qwen_chat_model, "retriever": "AutoRAG Agent lite retrieve"}
+
+
 @app.post("/ask")
 def ask(body: AskIn) -> dict:
     # 서비스 검색 = Agent lite retrieve(RETRIEVER 기본 agent_cli), 장치 3개 on, Qwen 10초 타임아웃

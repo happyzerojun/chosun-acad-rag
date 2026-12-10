@@ -4,8 +4,291 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>조선대 학사 도우미</title>
+  <style>
+    :root {
+      --bg: #F3ECE0; --card: #FBF7EF; --fg: #1A2B22; --sub: #5B6B61; --line: #D9CFBD;
+      --accent: #14532D; --accent-light: #D4E4D9;
+      --warn-bg: #FFF4CC; --warn-line: #E2C25A; --warn-fg: #5A4300;
+      --font: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif;
+      --mono: "JetBrains Mono", "D2Coding", ui-monospace, monospace;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0; background: var(--bg); color: var(--fg); font: 400 16px/1.6 var(--font);
+      letter-spacing: -0.01em; word-break: keep-all; overflow-wrap: break-word;
+    }
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+    header.top { height: 72px; border-bottom: 1px solid var(--line); background: var(--bg); position: sticky; top: 0; z-index: 10; }
+    header.top .wrap { height: 100%; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+    .brand { font-weight: 800; font-size: 20px; letter-spacing: -0.03em; }
+    nav { display: flex; gap: 4px; }
+    nav button {
+      min-height: 44px; padding: 0 16px; border: 0; border-radius: 999px; background: transparent;
+      color: var(--sub); font: 600 15px var(--font); cursor: pointer;
+    }
+    nav button[aria-selected="true"] { background: var(--accent-light); color: var(--accent); }
+    main.wrap { padding-top: 48px; padding-bottom: 96px; }
+    .hero h1 { margin: 0 0 8px; font-size: 32px; line-height: 1.15; font-weight: 800; letter-spacing: -0.03em; }
+    .hero p { margin: 0 0 24px; color: var(--sub); }
+    form.ask { display: flex; gap: 8px; }
+    form.ask input {
+      flex: 1; min-width: 0; height: 48px; padding: 0 16px; border: 1px solid var(--line); border-radius: 12px;
+      background: var(--card); color: var(--fg); font: 400 16px var(--font);
+    }
+    form.ask input:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: transparent; }
+    form.ask button {
+      height: 48px; padding: 0 24px; border: 0; border-radius: 12px; background: var(--accent); color: #fff;
+      font: 600 16px var(--font); cursor: pointer;
+    }
+    form.ask button:disabled { opacity: .6; cursor: progress; }
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 32px; }
+    .chip {
+      min-height: 44px; padding: 8px 16px; border: 1px solid var(--line); border-radius: 999px; background: var(--card);
+      color: var(--fg); font: 400 14px var(--font); cursor: pointer; text-align: left;
+    }
+    .chip b { color: var(--accent); font-weight: 600; margin-right: 6px; }
+    .chip:hover { border-color: var(--accent); }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 24px; }
+    .appear { animation: appear 280ms cubic-bezier(.2,.7,.2,1); }
+    @keyframes appear { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+    .label { font-size: 14px; font-weight: 600; color: var(--sub); margin: 0 0 8px; }
+    .answer-body { font-size: 16px; }
+    .answer-body a.cite {
+      display: inline-flex; align-items: center; justify-content: center; min-width: 24px; height: 22px; padding: 0 6px;
+      margin: 0 2px; border-radius: 999px; background: var(--accent); color: #fff; font: 600 12px var(--font);
+      text-decoration: none; vertical-align: 1px;
+    }
+    .answer-body a.cite:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
+    .meta { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 12px; color: var(--sub); }
+    .meta strong { color: var(--accent); font-weight: 600; }
+    .sources { display: grid; gap: 16px; margin-top: 16px; }
+    .source { scroll-margin-top: 96px; transition: border-color 200ms; }
+    .source.flash { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-light); }
+    .source-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+    .marker {
+      flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 28px; height: 24px; padding: 0 8px;
+      border-radius: 999px; background: var(--accent-light); color: var(--accent); font: 600 13px var(--font);
+    }
+    .doc { font-weight: 600; font-family: var(--mono); font-size: 14px; }
+    .loc { font-size: 14px; color: var(--sub); }
+    .excerpt {
+      margin: 0; font: 400 14px/1.6 var(--mono); color: var(--fg); white-space: pre-wrap;
+      display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+    }
+    .excerpt.open { display: block; }
+    .more { margin-top: 8px; min-height: 44px; padding: 0; border: 0; background: none; color: var(--accent); font: 600 14px var(--font); cursor: pointer; }
+    .source a.url { font-size: 14px; color: var(--accent); }
+    .warn { background: var(--warn-bg); border-color: var(--warn-line); color: var(--warn-fg); }
+    .warn h2, .ask-more h2 { margin: 0 0 8px; font-size: 20px; font-weight: 800; letter-spacing: -0.02em; }
+    .warn p { margin: 0 0 8px; }
+    .warn ul { margin: 8px 0 0; padding-left: 20px; }
+    .ask-more { border-color: var(--accent); }
+    .ask-more .chips { margin: 16px 0 0; }
+    .loading { display: flex; align-items: center; gap: 12px; color: var(--sub); }
+    .dots { display: inline-flex; gap: 6px; }
+    .dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); animation: pulse 1.2s infinite ease-in-out; }
+    .dots i:nth-child(2) { animation-delay: .2s; } .dots i:nth-child(3) { animation-delay: .4s; }
+    @keyframes pulse { 0%, 80%, 100% { opacity: .25; } 40% { opacity: 1; } }
+    .error { border-color: #E5322D; color: #8A1712; }
+    #metrics pre { margin: 0; font: 400 13px/1.6 var(--mono); white-space: pre-wrap; overflow-x: auto; }
+    [hidden] { display: none !important; }
+    @media (max-width: 640px) {
+      .wrap { padding: 0 16px; }
+      main.wrap { padding-top: 32px; padding-bottom: 64px; }
+      .hero h1 { font-size: 28px; }
+      form.ask { flex-direction: column; }
+      form.ask input { flex: none; }
+      form.ask button { width: 100%; }
+      .card { padding: 20px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      .appear, .dots i { animation: none; }
+      .dots i { opacity: 1; }
+    }
+  </style>
 </head>
 <body>
-  <h1>조선대 학사 도우미</h1>
+  <header class="top">
+    <div class="wrap">
+      <div class="brand">조선대 학사 도우미</div>
+      <nav role="tablist" aria-label="화면">
+        <button role="tab" aria-selected="true" data-tab="ask">질문</button>
+        <button role="tab" aria-selected="false" data-tab="metrics">지표</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section id="ask">
+      <div class="hero">
+        <h1>조선대 학사 도우미</h1>
+        <p>공식 학사 안내문을 근거로 답하고, 근거가 없으면 답하지 않습니다</p>
+      </div>
+      <form class="ask" id="ask-form">
+        <label for="q" hidden>질문</label>
+        <input id="q" name="q" type="text" autocomplete="off" placeholder="예: 휴학은 몇 번까지 할 수 있어요?" required>
+        <button type="submit" id="send">질문하기</button>
+      </form>
+      <div class="chips" aria-label="예시 질문">
+        <button class="chip" type="button" data-q="재수강하면 A+ 받을 수 있나요?"><b>규정</b>재수강하면 A+ 받을 수 있나요?</button>
+        <button class="chip" type="button" data-q="2024학년도 입학 컴퓨터공학과 졸업이수최소학점은?"><b>졸업학점</b>2024학년도 입학 컴퓨터공학과 졸업이수최소학점은?</button>
+        <button class="chip" type="button" data-q="전남대는 재수강 성적 기준이 어떻게 돼?"><b>범위 밖</b>전남대는 재수강 성적 기준이 어떻게 돼?</button>
+      </div>
+      <div id="result" aria-live="polite"></div>
+    </section>
+
+    <section id="metrics" hidden>
+      <div class="hero">
+        <h1>같은 질문 34개로 잰 측정 결과</h1>
+        <p>eval/results/summary.md를 그대로 보여 줍니다</p>
+      </div>
+      <div class="card"><pre id="summary">불러오는 중</pre></div>
+    </section>
+  </main>
+
+  <script>
+    const $ = (s, el = document) => el.querySelector(s);
+    const result = $("#result");
+    let model = "Qwen";
+    fetch("/meta").then(r => r.ok ? r.json() : null).then(m => { if (m && m.model) model = m.model; }).catch(() => {});
+
+    const REASONS = {
+      not_found: "근거 문서에서 이 질문의 답을 찾지 못했습니다.",
+      low_cos: "질문과 가까운 학사 안내문이 없습니다.",
+      bad_citation: "답의 근거를 원문에서 확인하지 못해 답을 보여 드리지 않습니다.",
+      out_of_scope: "학사 안내문이 다루지 않는 질문입니다.",
+      upstream_error: "답 생성 서버가 응답하지 않았습니다. 아래 검색 근거만 보여 드립니다.",
+    };
+
+    const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+    function renderAnswer(text, markers) {
+      let h = esc(text);
+      h = h.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
+      h = h.replace(/^\s*[*-]\s+/gm, "• ");
+      h = h.replace(/\[(T?\d{1,2})\]/g, (m, k) =>
+        markers.has(k) ? `<a class="cite" href="#src-${k}" data-k="${k}" aria-label="근거 ${k}로 이동">${k}</a>` : m);
+      return h.replace(/\n/g, "<br>");
+    }
+
+    const range = (a, b, unit) => !a ? "" : (!b || a === b ? `${a}${unit}` : `${a}~${b}${unit}`);
+
+    function sourceCard(s) {
+      const loc = s.kind === "tool"
+        ? "표 조회 도구"
+        : [range(s.line_start, s.line_end, "줄"), range(s.page_start, s.page_end, "쪽")].filter(Boolean).join(", ");
+      // 문서 앞 머리말(--- doc_id … ---)은 원문이 아니라 발췌에서 뺀다
+      const body = String(s.text || "").replace(/^---\n[\s\S]*?\n---\n?/, "");
+      const lines = body.split("\n").map(x => x.trim()).filter(Boolean);
+      return `<article class="card source appear" id="src-${esc(s.marker)}">
+        <div class="source-head">
+          <span class="marker">${esc(s.marker)}</span>
+          <span class="doc">${esc(s.doc)}</span>
+          ${loc ? `<span class="loc">${esc(loc)}</span>` : ""}
+        </div>
+        <p class="excerpt">${esc(lines.join("\n"))}</p>
+        ${lines.length > 3 ? `<button class="more" type="button">원문 더 보기</button>` : ""}
+        ${s.url ? `<div><a class="url" href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.title || "원문 페이지")}</a></div>` : ""}
+      </article>`;
+    }
+
+    function metaLine(d) {
+      const sec = (d.latency_ms / 1000).toFixed(1);
+      const gen = d.tokens && d.tokens.input ? `생성 <strong>${esc(model)}</strong>` : "생성 없음";
+      return `<div class="meta">검색 <strong>AutoRAG Agent</strong> · ${gen} · ${sec}초</div>`;
+    }
+
+    function render(d, question) {
+      const isClarify = !d.refused && d.route === "number" && d.sources.length === 0 && /조건 필요/.test(d.answer);
+      if (isClarify) {
+        result.innerHTML = `<div class="card ask-more appear">
+          <h2>조건을 하나 더 알려 주세요</h2>
+          <div class="answer-body">${renderAnswer(d.answer, new Set())}</div>
+          <div class="chips">
+            <button class="chip" type="button" data-q="${esc("2024학년도 입학 컴퓨터공학과 " + question)}"><b>예</b>2024학년도 입학 컴퓨터공학과</button>
+            <button class="chip" type="button" data-q="${esc("2025학년도 입학 공대 공학인증 대상자 " + question)}"><b>예</b>2025학년도 입학 공대 공학인증 대상자</button>
+          </div>
+          <div class="meta">표 조회 도구 조건 확인(검색·생성 없음) · ${(d.latency_ms / 1000).toFixed(1)}초</div>
+        </div>`;
+        return;
+      }
+      if (d.refused) {
+        result.innerHTML = `<div class="card warn appear" role="status">
+          <h2>학교 공식 안내에서 찾지 못했습니다</h2>
+          <p>${esc(REASONS[d.refuse_reason] || "근거를 확인하지 못했습니다.")}</p>
+          <ul>
+            <li>학사팀 062-230-6065</li>
+            <li>소속 단과대학 교학팀(학적변동 공지의 단과대학별 목록)</li>
+          </ul>
+          ${metaLine(d)}
+        </div>
+        ${d.sources.length ? `<div class="sources">${d.sources.map(sourceCard).join("")}</div>` : ""}`;
+        return;
+      }
+      const markers = new Set(d.sources.map(s => String(s.marker)));
+      result.innerHTML = `<div class="card appear">
+          <p class="label">답 · ${esc(d.basis_year)}학년도 기준</p>
+          <div class="answer-body">${renderAnswer(d.answer, markers)}</div>
+          ${metaLine(d)}
+        </div>
+        <div class="sources">${d.sources.map(sourceCard).join("")}</div>`;
+    }
+
+    async function ask(question) {
+      const btn = $("#send");
+      btn.disabled = true;
+      const t0 = Date.now();
+      result.innerHTML = `<div class="card loading" role="status"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span>AutoRAG Agent로 학사 안내문을 찾고 Qwen이 답을 쓰는 중 <span id="elapsed">0</span>초</span></div>`;
+      const timer = setInterval(() => { const e = $("#elapsed"); if (e) e.textContent = Math.floor((Date.now() - t0) / 1000); }, 500);
+      try {
+        const r = await fetch("/ask", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question }) });
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        render(await r.json(), question);
+      } catch (e) {
+        result.innerHTML = `<div class="card error" role="alert">요청이 실패했습니다(${esc(e.message)}). 잠시 뒤 다시 질문해 주세요.</div>`;
+      } finally {
+        clearInterval(timer);
+        btn.disabled = false;
+      }
+    }
+
+    $("#ask-form").addEventListener("submit", e => {
+      e.preventDefault();
+      const q = $("#q").value.trim();
+      if (q) ask(q);
+    });
+
+    document.addEventListener("click", e => {
+      const chip = e.target.closest(".chip[data-q]");
+      if (chip) { $("#q").value = chip.dataset.q; ask(chip.dataset.q); return; }
+      const cite = e.target.closest("a.cite");
+      if (cite) {
+        e.preventDefault();
+        const card = document.getElementById("src-" + cite.dataset.k);
+        if (card) {
+          card.scrollIntoView({ block: "center" });
+          card.classList.add("flash");
+          setTimeout(() => card.classList.remove("flash"), 1600);
+        }
+        return;
+      }
+      const more = e.target.closest(".more");
+      if (more) {
+        const ex = more.previousElementSibling;
+        ex.classList.toggle("open");
+        more.textContent = ex.classList.contains("open") ? "접기" : "원문 더 보기";
+      }
+    });
+
+    document.querySelectorAll("nav button").forEach(b => b.addEventListener("click", () => {
+      document.querySelectorAll("nav button").forEach(x => x.setAttribute("aria-selected", String(x === b)));
+      $("#ask").hidden = b.dataset.tab !== "ask";
+      $("#metrics").hidden = b.dataset.tab !== "metrics";
+      if (b.dataset.tab === "metrics") fetch("/eval/summary").then(r => r.text()).then(t => { $("#summary").textContent = t; });
+    }));
+  </script>
 </body>
 </html>
