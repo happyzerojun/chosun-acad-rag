@@ -158,6 +158,9 @@
     .profile .clear { border: 1px solid var(--line); background: #fff; color: var(--fg); }
     .profile p { margin: 0; font-size: 12px; color: var(--sub); }
     .big { font-size: 22px; font-weight: 800; letter-spacing: -0.02em; }
+    .link-card { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); text-decoration: none; font-size: 13px; color: var(--fg); }
+    .link-card b { color: var(--accent); font-weight: 600; }
+    .link-card:hover { border-color: var(--accent); }
     [hidden] { display: none !important; }
 
     @media (max-width: 760px) {
@@ -331,9 +334,12 @@
           ${d.sources.map(s => sourceCard(s, id)).join("")}`;
       }
       const markers = new Set(d.sources.map(s => String(s.marker)));
+      const g = school.enroll_guide || {};  // 주소가 비어 있으면 카드를 숨긴다
+      const link = g.url ? `<a class="link-card" href="${esc(g.url)}" target="_blank" rel="noopener"><span>수강신청 바로가기</span><b>${esc(g.label || "공식 안내")} ↗</b></a>` : "";
       return `<div class="bubble"><p class="label">답 · ${esc(d.basis_year)}학년도 기준</p>
           <div class="answer-body">${renderAnswer(d.answer, markers, id)}</div>
           <button class="speak" type="button" aria-pressed="false" data-say="${esc(d.answer)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg>읽어 주기</button>${metaLine(d)}<details class="trace" data-qid="${d.query_id}"><summary>답을 찾은 과정</summary><div class="trace-body">불러오는 중</div></details></div>
+        ${link}
         ${d.sources.map(s => sourceCard(s, id)).join("")}`;
     }
 

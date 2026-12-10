@@ -13,9 +13,25 @@
   },
   "docs_dir": "data/docs",
   "examples": [
-    {"kind": "규정", "question": "재수강하면 A+ 받을 수 있나요?"},
-    {"kind": "졸업학점", "question": "2024학년도 입학 컴퓨터공학과 졸업이수최소학점은?"},
-    {"kind": "범위 밖", "question": "전남대는 재수강 성적 기준이 어떻게 돼?"}
+    {
+      "kind": "규정",
+      "question": "재수강하면 A+ 받을 수 있나요?"
+    },
+    {
+      "kind": "졸업학점",
+      "question": "2024학년도 입학 컴퓨터공학과 졸업이수최소학점은?"
+    },
+    {
+      "kind": "범위 밖",
+      "question": "전남대는 재수강 성적 기준이 어떻게 돼?"
+    }
   ],
-  "clarify_examples": ["2024학년도 입학 컴퓨터공학과", "2025학년도 입학 공대 공학인증 대상자"]
+  "clarify_examples": [
+    "2024학년도 입학 컴퓨터공학과",
+    "2025학년도 입학 공대 공학인증 대상자"
+  ],
+  "enroll_guide": {
+    "label": "수강신청 종합안내(공식)",
+    "url": "https://acguide.chosun.ac.kr/acguide/9252/subview.do"
+  }
 }
