@@ -52,7 +52,8 @@ class Settings:
 
 
 def load_settings() -> Settings:
-    tau = _env("REFUSE_COS_TAU")
+    # 거절 문턱: 단계 6(12/10)에서 τ 0.5/0.55/0.6 중 오거절이 늘지 않는 최대값 0.5로 정함(eval/results/summary.md)
+    tau = _env("REFUSE_COS_TAU", "0.5")
     return Settings(
         qwen_api_key=_env("QWEN_API_KEY"),
         qwen_base_url=_env("QWEN_BASE_URL"),
@@ -71,7 +72,6 @@ def load_settings() -> Settings:
         method=_env("METHOD", "sparse"),
         retriever=_env("RETRIEVER", "agent_cli"),
         guards=_env("GUARDS", "on") == "on",
-        # 거절 문턱은 평가로 정한다. 정하기 전에는 비워 둔다.
         refuse_cos_tau=float(tau) if tau else None,
         prompt_version=_env("PROMPT_VERSION", "v1"),
         answer_cache=_env("ANSWER_CACHE", "off") == "on",
