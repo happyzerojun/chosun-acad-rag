@@ -1,18 +1,20 @@
 """환경 변수 로딩.
 
 키와 설정은 저장소 루트의 .env(커밋하지 않음)에서 읽는다.
-터미널에서 export한 값이 있으면 그 값이 먼저다(override=False).
+터미널에서 export한 값이 있으면 그 값이 먼저다. 빈 값으로 export된 변수는 없는 것으로 보고 .env 값을 쓴다.
 """
 
 import os
 from dataclasses import dataclass
 from pathlib import Path
 
-from dotenv import load_dotenv
+from dotenv import dotenv_values
 
 ROOT = Path(__file__).resolve().parent.parent
 
-load_dotenv(ROOT / ".env", override=False)
+for _key, _value in dotenv_values(ROOT / ".env").items():
+    if _value and not os.environ.get(_key, "").strip():
+        os.environ[_key] = _value
 
 
 def _env(name: str, default: str | None = None) -> str | None:
