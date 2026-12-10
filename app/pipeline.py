@@ -12,7 +12,7 @@ from datetime import datetime
 
 from app import generate as gen
 from app.config import settings
-from app.retrieve import Retrieval, search, store
+from app.retrieve import Retrieval, insert_retrievals, retrieval_rows, search, upsert_chunks
 from app.router import classify
 
 
@@ -46,15 +46,16 @@ class Result:
     rank1_cos: float | None = None
 
 
-def _hits(conn: sqlite3.Connection, query_id: int) -> list[dict]:
-    rows = conn.execute(
-        """SELECT r.rank, r.chunk_id, r.method, c.text, c.heading_path, c.line_start, c.line_end,
-                  c.page_start, c.page_end, d.path AS doc, d.title, d.source_url, d.doc_code, c.index_config_id
-           FROM retrievals r JOIN chunks c ON c.id = r.chunk_id JOIN documents d ON d.id = c.document_id
-           WHERE r.query_id = ? ORDER BY r.rank""",
-        (query_id,),
-    ).fetchall()
-    return [dict(r, marker=r["rank"], heading=r["heading_path"] or "") for r in rows]
+def _hits(conn: sqlite3.Connection, rows: list[dict]) -> list[dict]:
+    """retrievals 행(chunk_id·rank·method)에 청크·문서 정보를 붙인다."""
+    out = []
+    for r in sorted(rows, key=lambda x: x["rank"]):
+        c = conn.execute(
+            """SELECT c.text, c.heading_path, c.line_start, c.line_end, c.page_start, c.page_end, c.index_config_id,
+                      d.path AS doc, d.title, d.source_url, d.doc_code
+               FROM chunks c JOIN documents d ON d.id = c.document_id WHERE c.id = ?""", (r["chunk_id"],)).fetchone()
+        out.append({**dict(c), **r, "marker": r["rank"], "heading": c["heading_path"] or ""})
+    return out
 
 
 def answer(conn: sqlite3.Connection, question: str, cfg: Config, source: str = "user",
@@ -70,30 +71,64 @@ def answer(conn: sqlite3.Connection, question: str, cfg: Config, source: str = "
         tool_results, clarify = tools.lookup(question)
 
     retrieval = Retrieval(retriever=cfg.retriever)
-    if clarify is None and reuse_query_id is None and cfg.retriever != "none":
+    if reuse_query_id is not None:
+        rows = [dict(r) for r in conn.execute(
+            """SELECT chunk_id, rank, score, dense_cos, method, vector_rank, sparse_rank
+               FROM retrievals WHERE query_id = ?""", (reuse_query_id,))]
+    elif clarify is None and cfg.retriever != "none":
         retrieval = search(question, cfg.depth, {"retriever": cfg.retriever, "method": cfg.method})
+        with conn:  # Agent 청크는 질문과 무관한 색인 내용이라 먼저 upsert해 둔다
+            upsert_chunks(conn, retrieval)
+        rows = retrieval_rows(retrieval)
+    else:
+        rows = []
+    hits = _hits(conn, rows)
+    passed = hits[: cfg.top_k]
+    index_config_id = passed[0]["index_config_id"] if passed else None
+    for i, t in enumerate(tool_results, 1):
+        t["marker"] = f"T{i}"
 
-    with conn:  # 질문·검색·답·도구 기록을 한 트랜잭션으로 저장(생성 실패 시 반복 회차 복사본까지 롤백)
+    # 생성과 판정은 트랜잭션 밖에서 한다(생성 2~5초 동안 쓰기 잠금을 잡지 않게)
+    refused, reason, error_code, rank1_cos = False, None, None, None
+    g = None
+    if clarify is not None:
+        text = clarify
+    else:
+        g = gen.generate(question, None if cfg.retriever == "none" else passed, tool_results, timeout_s=cfg.timeout_s)
+        text = g.text
+        if g.error:
+            refused, reason, error_code = True, "upstream_error", "UPSTREAM_ERROR"
+        elif g.not_found:
+            refused, reason = True, "not_found"
+        if cfg.guards and hits:
+            from app import guard
+            # 거절된 답도 τ 재계산을 위해 1위 코사인을 남긴다
+            rank1_cos = hits[0]["dense_cos"] if hits[0].get("dense_cos") is not None else guard.rank1_cos(question, hits[0]["text"])
+            hits[0]["dense_cos"] = rank1_cos
+            rows = [{**r, "dense_cos": rank1_cos if r["rank"] == 1 else r["dense_cos"]} for r in rows]
+        if cfg.guards and not refused:
+            from app import guard
+            if rank1_cos is not None and cfg.tau is not None and rank1_cos < cfg.tau:
+                refused, reason = True, "low_cos"
+            elif not guard.citations_ok(text, passed, tool_results, question):
+                refused, reason = True, "bad_citation"
+    cited = set() if refused or clarify is not None else {m for m in gen_markers(text) if m <= len(passed)}
+    rows = [{**r, "cited_marker": r["rank"] if r["rank"] in cited else None} for r in rows]
+    shown = f"{gen.REFUSAL_TEXT}\n{gen.REFUSAL_CONTACT}" if refused else text
+
+    tool_sources = []
+    with conn:  # 질문·검색 기록(반복 회차는 복사본)·도구 호출·답을 한 트랜잭션으로 저장
         query_id = conn.execute(
             "INSERT INTO queries(text, predicted_qtype, created_at, source) VALUES (?, ?, ?, ?)",
             (question, route, datetime.now().isoformat(timespec="seconds"), source),
         ).lastrowid
-        if reuse_query_id is not None:
-            conn.execute(
-                """INSERT INTO retrievals(query_id, chunk_id, rank, score, dense_cos, method, vector_rank, sparse_rank)
-                   SELECT ?, chunk_id, rank, score, dense_cos, method, vector_rank, sparse_rank
-                   FROM retrievals WHERE query_id = ?""",
-                (query_id, reuse_query_id),
-            )
-        else:
-            store(conn, query_id, retrieval)
-        hits = _hits(conn, query_id)
-        passed = hits[: cfg.top_k]
-        index_config_id = passed[0]["index_config_id"] if passed else None
-
-        tool_sources = []
-        for i, t in enumerate(tool_results, 1):
-            t["marker"] = f"T{i}"
+        insert_retrievals(conn, query_id, [{k: r[k] for k in ("chunk_id", "rank", "score", "dense_cos", "method",
+                                                                "vector_rank", "sparse_rank")} for r in rows])
+        for r in rows:
+            if r["cited_marker"]:
+                conn.execute("UPDATE retrievals SET cited_marker = ? WHERE query_id = ? AND rank = ?",
+                             (r["cited_marker"], query_id, r["rank"]))
+        for t in tool_results:
             doc = conn.execute("SELECT id, path, title, source_url FROM documents WHERE doc_code = ?",
                                (t["doc_code"],)).fetchone()
             conn.execute(
@@ -103,43 +138,6 @@ def answer(conn: sqlite3.Connection, question: str, cfg: Config, source: str = "
             )
             tool_sources.append({"kind": "tool", "marker": t["marker"], "doc": doc["path"] if doc else t["doc_code"],
                                  "title": t["title"], "url": doc["source_url"] if doc else None, "text": t["text"]})
-
-        refused, reason, error_code, rank1_cos = False, None, None, None
-        g = None
-        if clarify is not None:
-            text = clarify
-        else:
-            chunks = None if cfg.retriever == "none" else passed
-            g = gen.generate(question, chunks, tool_results, timeout_s=cfg.timeout_s)
-            text = g.text
-            if g.error:
-                refused, reason, error_code = True, "upstream_error", "UPSTREAM_ERROR"
-            elif g.not_found:
-                refused, reason = True, "not_found"
-            if cfg.guards and not refused:
-                from app import guard
-                if hits:
-                    rank1_cos = guard.rank1_cos(question, hits[0]["text"])
-                    conn.execute("UPDATE retrievals SET dense_cos = ? WHERE query_id = ? AND rank = 1",
-                                 (rank1_cos, query_id))
-                if rank1_cos is not None and cfg.tau is not None and rank1_cos < cfg.tau:
-                    refused, reason = True, "low_cos"
-                elif not guard.citations_ok(text, passed, tool_results):
-                    refused, reason = True, "bad_citation"
-            elif cfg.guards and hits:
-                # 거절된 답도 τ 재계산을 위해 1위 코사인은 남긴다
-                from app import guard
-                rank1_cos = guard.rank1_cos(question, hits[0]["text"])
-                conn.execute("UPDATE retrievals SET dense_cos = ? WHERE query_id = ? AND rank = 1",
-                             (rank1_cos, query_id))
-
-        if not refused and clarify is None:
-            for marker in sorted(m for m in gen_markers(text) if m <= len(passed)):
-                conn.execute("UPDATE retrievals SET cited_marker = ? WHERE query_id = ? AND rank = ?",
-                             (marker, query_id, marker))
-        shown = text
-        if refused:
-            shown = f"{gen.REFUSAL_TEXT}\n{gen.REFUSAL_CONTACT}"
         latency_ms = (time.perf_counter() - t0) * 1000
         conn.execute(
             """INSERT INTO answers(query_id, index_config_id, text, refused, refuse_reason, input_tokens, output_tokens,

@@ -329,7 +329,8 @@ def metrics(conn, run_id: int, where: str = "1=1", tau: float | None = None) -> 
         "latency_avg": _mean(lat),
         "latency_p50": _pct(lat, 0.5),
         "latency_p95": _pct(lat, 0.95),
-        "retrieval_avg": _mean([r["retrieval_ms"] / 1000 if r["retrieval_ms"] is not None else None for r in rows]),
+        "retrieval_avg": _mean([r["retrieval_ms"] / 1000 if r["retrieval_ms"] is not None else None for r in rows])
+        if retrieval_on else None,
         "peak_ram_mb": run["peak_ram_mb"],
     }
     modes: dict[str, int] = {}
@@ -361,7 +362,7 @@ def hardware() -> str:
     return f"{chip}, RAM {psutil.virtual_memory().total / 2**30:.0f}GB, macOS {platform.mac_ver()[0]}"
 
 
-def conditions(conn, run_id: int) -> str:
+def conditions(conn, run_id: int, common: bool = False) -> str:
     run = conn.execute("SELECT * FROM eval_runs WHERE id = ?", (run_id,)).fetchone()
     cfg = json.loads(run["config_json"])
     n_docs = conn.execute("SELECT COUNT(*) FROM documents").fetchone()[0]
@@ -371,8 +372,10 @@ def conditions(conn, run_id: int) -> str:
            WHERE e.eval_run_id = ? AND a.model IS NOT NULL LIMIT 1""", (run_id,)).fetchone()
     return (f"측정 조건: 모델 {model[0] if model else '-'}(temperature {cfg['temperature']}, thinking {cfg['thinking']}, "
             f"max_tokens {cfg['max_tokens']}), 문서 {n_docs}개(md 46 + 수강가이드 hwp 1), 질문 {n_q}개"
-            f"(C03 집계 제외), 검색 {cfg['retriever']}/{cfg['method']}, 장치 {cfg['guards']}, top_k {cfg['top_k']}, "
-            f"τ {cfg['tau'] if cfg['tau'] is not None else '없음'}, 하드웨어 {hardware()}, 날짜 {run['started_at'][:16]}")
+            f"(C03 집계 제외), "
+            + ("" if common else f"검색 {cfg['retriever']}/{cfg['method']}, 장치 {cfg['guards']}, "
+               f"τ {cfg['tau'] if cfg['tau'] is not None else '없음'}, ")
+            + f"top_k {cfg['top_k']}, 하드웨어 {hardware()}, 날짜 {run['started_at'][:10]}")
 
 
 def table_rows(conn, run_id: int, tau: float | None = None) -> list[str]:
@@ -452,7 +455,7 @@ def main() -> None:
         print("eval_questions=%d eval_gold=%d" % load_questions(conn))
         return
     if a.report:
-        print(report(a.report, a.tau))
+        print(report(a.report, a.tau).relative_to(ROOT))
         return
     cfg = Config(retriever=a.retriever, method=a.method, guards=a.guards == "on", top_k=a.top_k, tau=a.tau,
                  timeout_s=a.timeout)
@@ -469,7 +472,7 @@ def main() -> None:
             done = conn.execute("SELECT COUNT(*) FROM eval_runs WHERE base_run_id = ?", (base,)).fetchone()[0]
             conn.close()
             run_id = run(cfg, label, codes, rep=done + 2, base_run_id=base)
-        print(f"run {run_id} done in {time.perf_counter() - t0:.0f}s -> {report(run_id, a.tau)}")
+        print(f"run {run_id} done in {time.perf_counter() - t0:.0f}s -> {report(run_id, a.tau).relative_to(ROOT)}")
 
 if __name__ == "__main__":
     main()

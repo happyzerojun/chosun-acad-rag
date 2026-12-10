@@ -1,12 +1,64 @@
 """FastAPI 앱, 라우트."""
 
-from fastapi import FastAPI
+import threading
 
-from app.config import settings
+from fastapi import FastAPI
+from fastapi.responses import FileResponse, PlainTextResponse
+from pydantic import BaseModel
+
+from app.config import ROOT, settings
+from app.db import connect
+from app.pipeline import Config, answer
+from app.retrieve import question_year
 
 app = FastAPI(title="조선대 학사 도우미")
+_lock = threading.Lock()  # SQLite 연결 하나를 요청 사이에 나눠 쓴다(로컬 데모 1인 기준)
+_conn = None
+
+
+class AskIn(BaseModel):
+    question: str
+
+
+def conn():
+    global _conn
+    if _conn is None:
+        _conn = connect(shared=True)
+    return _conn
 
 
 @app.get("/health")
 def health() -> dict:
     return {"status": "ok", "qwen_key_loaded": settings.qwen_api_key is not None}
+
+
+@app.post("/ask")
+def ask(body: AskIn) -> dict:
+    # 서비스 검색 = Agent lite retrieve(RETRIEVER 기본 agent_cli), 장치 3개 on, Qwen 10초 타임아웃
+    cfg = Config(retriever=settings.retriever, method=settings.method, guards=settings.guards,
+                 top_k=settings.top_k, tau=settings.refuse_cos_tau, timeout_s=10.0)
+    with _lock:
+        r = answer(conn(), body.question.strip(), cfg, source="user")
+    return {
+        "query_id": r.query_id,
+        "answer": r.answer,
+        "route": r.route,
+        "basis_year": question_year(body.question) or 2026,
+        "sources": r.sources,
+        "refused": r.refused,
+        "refuse_reason": r.refuse_reason,
+        "tokens": r.tokens,
+        "latency_ms": round(r.latency_ms),
+        "error_code": r.error_code,
+    }
+
+
+@app.get("/eval/summary", response_class=PlainTextResponse)
+def eval_summary() -> str:
+    path = ROOT / "eval" / "results" / "summary.md"
+    return path.read_text(encoding="utf-8") if path.exists() else "아직 측정 요약이 없습니다."
+
+
+@app.get("/")
+def index() -> FileResponse:
+    return FileResponse(ROOT / "web" / "index.html")

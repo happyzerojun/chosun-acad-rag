@@ -180,8 +180,8 @@ def agent_config_id(conn: sqlite3.Connection, retriever: str) -> int:
     return conn.execute("SELECT id FROM index_configs WHERE name = ?", (name,)).fetchone()[0]
 
 
-def store(conn: sqlite3.Connection, query_id: int, result: Retrieval) -> None:
-    """Agent 결과 청크를 chunks에 upsert하고 retrievals에 순위·점수·실제 방식을 저장한다."""
+def upsert_chunks(conn: sqlite3.Connection, result: Retrieval) -> None:
+    """Agent 결과 청크를 agent 전용 index_config 아래 chunks에 upsert하고 hit.chunk_id를 채운다."""
     if result.retriever == "none" or not result.hits:
         return
     cfg = agent_config_id(conn, result.retriever)
@@ -202,11 +202,25 @@ def store(conn: sqlite3.Connection, query_id: int, result: Retrieval) -> None:
         h.chunk_id = conn.execute(
             "SELECT id FROM chunks WHERE index_config_id = ? AND ext_key = ?", (cfg, h.ext_key)
         ).fetchone()[0]
-        conn.execute(
-            """INSERT INTO retrievals(query_id, chunk_id, rank, score, method, vector_rank, sparse_rank)
-               VALUES (?, ?, ?, ?, ?, ?, ?)""",
-            (query_id, h.chunk_id, h.rank, h.score, h.mode, h.vector_rank, h.sparse_rank),
-        )
+
+
+def retrieval_rows(result: Retrieval) -> list[dict]:
+    return [{"chunk_id": h.chunk_id, "rank": h.rank, "score": h.score, "dense_cos": None, "method": h.mode,
+             "vector_rank": h.vector_rank, "sparse_rank": h.sparse_rank} for h in result.hits]
+
+
+def insert_retrievals(conn: sqlite3.Connection, query_id: int, rows: list[dict]) -> None:
+    conn.executemany(
+        """INSERT INTO retrievals(query_id, chunk_id, rank, score, dense_cos, method, vector_rank, sparse_rank)
+           VALUES (:query_id, :chunk_id, :rank, :score, :dense_cos, :method, :vector_rank, :sparse_rank)""",
+        [{**r, "query_id": query_id} for r in rows],
+    )
+
+
+def store(conn: sqlite3.Connection, query_id: int, result: Retrieval) -> None:
+    """청크 upsert + retrievals 저장(순위·점수·실제 방식)."""
+    upsert_chunks(conn, result)
+    insert_retrievals(conn, query_id, retrieval_rows(result))
 
 
 def main() -> None:

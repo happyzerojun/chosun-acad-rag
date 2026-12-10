@@ -173,10 +173,11 @@ CREATE TABLE IF NOT EXISTS answer_cache (
 """
 
 
-def connect(path: Path | None = None) -> sqlite3.Connection:
+def connect(path: Path | None = None, shared: bool = False) -> sqlite3.Connection:
+    """shared=True면 여러 스레드(FastAPI 요청)에서 쓴다. 호출 쪽이 잠금으로 순서를 지킨다."""
     path = path or settings.db_path
     path.parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(path, timeout=30)
+    conn = sqlite3.connect(path, timeout=30, check_same_thread=not shared)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA journal_mode=WAL")
     conn.execute("PRAGMA foreign_keys=ON")
