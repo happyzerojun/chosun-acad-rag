@@ -129,6 +129,13 @@
     form.send input:focus { outline: 2px solid var(--accent); border-color: transparent; }
     form.send button { height: 48px; padding: 0 18px; border: 0; border-radius: 12px; background: var(--accent); color: #fff; font: 600 16px var(--font); cursor: pointer; }
     form.send button:disabled { opacity: .6; cursor: progress; }
+    .speak { display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; min-height: 36px; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--bg); color: var(--accent); font: 600 13px var(--font); cursor: pointer; }
+    .speak svg, .mic svg { width: 18px; height: 18px; }
+    .speak[aria-pressed="true"] { background: var(--accent-light); border-color: var(--accent); }
+    form.send .mic { flex: none; padding: 0; width: 48px; height: 48px; border: 1px solid var(--line); border-radius: 12px; background: #fff; color: var(--accent); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+    form.send .mic[aria-pressed="true"] { background: #E5322D; border-color: #E5322D; color: #fff; }
+    .via { display: block; margin-top: 4px; font-size: 11px; color: var(--accent-light); text-align: right; }
+    .rec-note { padding: 0 12px 8px; font-size: 13px; color: var(--sub); background: var(--card); }
     [hidden] { display: none !important; }
 
     @media (max-width: 760px) {
@@ -227,9 +234,13 @@
     <div class="log" id="log" aria-live="polite"></div>
     <form class="send" id="send-form">
       <label for="q" hidden>질문</label>
+      <button class="mic" type="button" id="mic" aria-pressed="false" aria-label="말로 질문하기">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+      </button>
       <input id="q" type="text" autocomplete="off" placeholder="학사 규정이나 졸업학점을 물어보세요" required>
       <button type="submit" id="send">보내기</button>
     </form>
+    <div class="rec-note" id="rec-note" role="status" hidden></div>
   </section>
 
   <script>
@@ -284,12 +295,14 @@
         const c = school.contact || {};
         return `<div class="bubble warn" role="status"><h3>학교 공식 안내에서 찾지 못했습니다</h3>
           <p>${esc(REASONS[d.refuse_reason] || "근거를 확인하지 못했습니다.")}</p>
-          <ul><li>${esc(c.office)} ${esc(c.phone)}</li><li>${esc(c.fallback)}</li></ul>${metaLine(d)}</div>
+          <ul><li>${esc(c.office)} ${esc(c.phone)}</li><li>${esc(c.fallback)}</li></ul>
+          <button class="speak" type="button" aria-pressed="false" data-say="${esc(`학교 공식 안내에서 찾지 못했습니다. ${c.office} ${c.phone} 또는 ${c.fallback}에 문의하세요.`)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg>읽어 주기</button>${metaLine(d)}</div>
           ${d.sources.map(s => sourceCard(s, id)).join("")}`;
       }
       const markers = new Set(d.sources.map(s => String(s.marker)));
       return `<div class="bubble"><p class="label">답 · ${esc(d.basis_year)}학년도 기준</p>
-          <div class="answer-body">${renderAnswer(d.answer, markers, id)}</div>${metaLine(d)}</div>
+          <div class="answer-body">${renderAnswer(d.answer, markers, id)}</div>
+          <button class="speak" type="button" aria-pressed="false" data-say="${esc(d.answer)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg>읽어 주기</button>${metaLine(d)}</div>
         ${d.sources.map(s => sourceCard(s, id)).join("")}`;
     }
 
@@ -302,10 +315,10 @@
       return el;
     }
 
-    async function ask(question) {
+    async function ask(question, via) {
       const btn = $("#send");
       btn.disabled = true;
-      addMsg("me", esc(question));
+      addMsg("me", esc(question) + (via ? `<small class="via">음성 인식 ${esc(via)}</small>` : ""));
       const t0 = Date.now();
       const wait = addMsg("bot", `<div class="bubble loading" role="status"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
         <span>AutoRAG Agent로 안내문을 찾고 답을 쓰는 중 <span class="elapsed">0</span>초</span></div>`);
@@ -345,6 +358,8 @@
     log.addEventListener("click", e => {
       const chip = e.target.closest(".chip[data-q]");
       if (chip) { ask(chip.dataset.q); return; }
+      const spk = e.target.closest(".speak");
+      if (spk) { speak(spk); return; }
       const cite = e.target.closest("a.cite");
       if (cite) {
         e.preventDefault();
@@ -355,6 +370,96 @@
       const more = e.target.closest(".more");
       if (more) { const ex = more.previousElementSibling; ex.classList.toggle("open"); more.textContent = ex.classList.contains("open") ? "접기" : "원문 더 보기"; }
     });
+
+
+    // ---------- 음성: 읽어 주기(Qwen TTS, 실패 시 브라우저) ----------
+    let audio = null;
+    function setVoiceMeta(btn, engine) {
+      const meta = btn.parentElement.querySelector(".meta");
+      if (!meta) return;
+      let tag = meta.querySelector(".voice");
+      if (!tag) { tag = document.createElement("span"); tag.className = "voice"; meta.appendChild(tag); }
+      tag.innerHTML = ` · 음성 <strong>${esc(engine)}</strong>`;
+    }
+    async function speak(btn) {
+      if (audio) { audio.pause(); audio = null; }
+      if (window.speechSynthesis) speechSynthesis.cancel();
+      if (btn.getAttribute("aria-pressed") === "true") { btn.setAttribute("aria-pressed", "false"); return; }
+      document.querySelectorAll(".speak[aria-pressed=true]").forEach(b => b.setAttribute("aria-pressed", "false"));
+      btn.setAttribute("aria-pressed", "true");
+      const done = () => btn.setAttribute("aria-pressed", "false");
+      let blob = null;
+      try {
+        const r = await fetch("/tts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: btn.dataset.say }) });
+        if (r.ok) blob = await r.blob();
+      } catch (e) { blob = null; }
+      if (blob) {
+        setVoiceMeta(btn, "Qwen TTS");
+        audio = new Audio(URL.createObjectURL(blob));
+        audio.onended = done;
+        audio.play().catch(done);  // 브라우저가 자동 재생을 막으면 버튼만 원래대로
+        return;
+      }
+      {
+        if (!window.speechSynthesis) { done(); return; }
+        const plain = btn.dataset.say.replace(/\[T?\d{1,2}\]/g, "").replace(/[①②③*]/g, "");
+        const u = new SpeechSynthesisUtterance(plain);
+        u.lang = "ko-KR"; u.onend = done;
+        setVoiceMeta(btn, "브라우저 TTS");
+        speechSynthesis.speak(u);
+      }
+    }
+
+    // ---------- 음성: 말로 질문(Qwen ASR, 실패 시 브라우저 Web Speech) ----------
+    let rec = null, chunks = [], stream = null;
+    const note = t => { const n = $("#rec-note"); n.hidden = !t; n.textContent = t || ""; };
+    function wavFrom(buffer) {  // 16kHz 모노 16비트 WAV
+      const rate = 16000, src = buffer.getChannelData(0), ratio = buffer.sampleRate / rate;
+      const n = Math.floor(src.length / ratio), out = new DataView(new ArrayBuffer(44 + n * 2));
+      const str = (o, t) => [...t].forEach((c, i) => out.setUint8(o + i, c.charCodeAt(0)));
+      str(0, "RIFF"); out.setUint32(4, 36 + n * 2, true); str(8, "WAVEfmt "); out.setUint32(16, 16, true);
+      out.setUint16(20, 1, true); out.setUint16(22, 1, true); out.setUint32(24, rate, true); out.setUint32(28, rate * 2, true);
+      out.setUint16(32, 2, true); out.setUint16(34, 16, true); str(36, "data"); out.setUint32(40, n * 2, true);
+      for (let i = 0; i < n; i++) { const v = Math.max(-1, Math.min(1, src[Math.floor(i * ratio)])); out.setInt16(44 + i * 2, v * 0x7fff, true); }
+      return new Blob([out], { type: "audio/wav" });
+    }
+    const toDataUri = blob => new Promise(res => { const f = new FileReader(); f.onload = () => res(f.result); f.readAsDataURL(blob); });
+    function browserStt() {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) { note("이 브라우저는 음성 입력을 지원하지 않습니다. 글로 질문해 주세요."); return; }
+      const r = new SR(); r.lang = "ko-KR"; r.interimResults = false;
+      note("브라우저 음성 인식으로 듣는 중입니다. 말씀하세요.");
+      r.onresult = e => { note(""); ask(e.results[0][0].transcript, "브라우저 Web Speech"); };
+      r.onerror = () => note("음성을 알아듣지 못했습니다. 다시 시도해 주세요.");
+      r.start();
+    }
+    async function toggleMic() {
+      const btn = $("#mic");
+      if (rec && rec.state === "recording") { rec.stop(); return; }
+      if (!navigator.mediaDevices || !window.MediaRecorder) { browserStt(); return; }
+      try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+      catch (e) { note("마이크를 쓸 수 없습니다. 브라우저 권한을 확인해 주세요."); return; }
+      chunks = [];
+      rec = new MediaRecorder(stream);
+      rec.ondataavailable = e => chunks.push(e.data);
+      rec.onstop = async () => {
+        btn.setAttribute("aria-pressed", "false");
+        stream.getTracks().forEach(t => t.stop());
+        note("Qwen ASR로 받아쓰는 중입니다.");
+        try {
+          const buf = await new AudioContext().decodeAudioData(await new Blob(chunks).arrayBuffer());
+          const r = await fetch("/stt", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ audio: await toDataUri(wavFrom(buf)) }) });
+          if (!r.ok) throw new Error(`HTTP ${r.status}`);
+          const d = await r.json();
+          note("");
+          if (d.text) ask(d.text, "Qwen ASR"); else note("음성을 알아듣지 못했습니다. 다시 시도해 주세요.");
+        } catch (e) { note(""); browserStt(); }
+      };
+      rec.start();
+      btn.setAttribute("aria-pressed", "true");
+      note("듣는 중입니다. 다 말했으면 마이크를 다시 누르세요.");
+    }
+    $("#mic").addEventListener("click", toggleMic);
 
     fetch("/meta").then(r => r.ok ? r.json() : null).then(m => { if (m && m.model) model = m.model; }).catch(() => {});
     fetch("/school").then(r => r.ok ? r.json() : null).then(s => {

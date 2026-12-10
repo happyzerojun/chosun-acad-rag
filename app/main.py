@@ -2,10 +2,11 @@
 
 import threading
 
-from fastapi import FastAPI
-from fastapi.responses import FileResponse, PlainTextResponse
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse, PlainTextResponse, Response
 from pydantic import BaseModel
 
+from app import voice
 from app.config import ROOT, SCHOOL, settings
 from app.db import connect
 from app.pipeline import Config, answer
@@ -57,6 +58,34 @@ def ask(body: AskIn) -> dict:
         "latency_ms": round(r.latency_ms),
         "error_code": r.error_code,
     }
+
+
+class TtsIn(BaseModel):
+    text: str
+
+
+class SttIn(BaseModel):
+    audio: str  # data:audio/wav;base64,...
+
+
+@app.post("/tts")
+def tts(body: TtsIn) -> Response:
+    try:
+        wav = voice.tts(body.text)
+    except voice.VoiceError as e:
+        raise HTTPException(status_code=502, detail=str(e))
+    return Response(content=wav, media_type="audio/wav", headers={"X-Voice-Engine": f"Qwen TTS ({voice.TTS_MODEL})"})
+
+
+@app.post("/stt")
+def stt(body: SttIn) -> dict:
+    if len(body.audio) > 8_000_000:
+        raise HTTPException(status_code=413, detail="녹음이 너무 깁니다")
+    try:
+        text = voice.stt(body.audio)
+    except voice.VoiceError as e:
+        raise HTTPException(status_code=502, detail=str(e))
+    return {"text": text, "engine": f"Qwen ASR ({voice.ASR_MODEL})"}
 
 
 @app.get("/eval/summary", response_class=PlainTextResponse)
