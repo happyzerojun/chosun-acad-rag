@@ -209,3 +209,5 @@ uv run uvicorn app.main:app --port 8000    # 브라우저에서 http://localhost
 ## AI 도구 사용
 
 구현은 Claude Code의 도움을 받았습니다. 문제 정의, 평가 질문과 정답 검수, 지표 정의, 설정 선택과 결론은 직접 정하고 확인했습니다. 모든 서비스 코드는 대회 당일 개발 시간(13:00 이후)에 작성했고 커밋 기록으로 확인할 수 있습니다.
+
+아이콘과 학교 이름 Dazzi University는 AutoRAG 팀의 Dazzi에 대한 오마주이며, 공식 제품이나 제휴가 아닙니다.
