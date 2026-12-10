@@ -4,6 +4,7 @@
 터미널에서 export한 값이 있으면 그 값이 먼저다. 빈 값으로 export된 변수는 없는 것으로 보고 .env 값을 쓴다.
 """
 
+import json
 import os
 from dataclasses import dataclass
 from pathlib import Path
@@ -15,6 +16,11 @@ ROOT = Path(__file__).resolve().parent.parent
 for _key, _value in dotenv_values(ROOT / ".env").items():
     if _value and not os.environ.get(_key, "").strip():
         os.environ[_key] = _value
+
+
+# 학교마다 바뀌는 값(이름·문의처·데모 데이터 문구·문서 폴더)은 config/school.json 하나에 둔다
+SCHOOL_FILE = ROOT / "config" / "school.json"
+SCHOOL: dict = json.loads(SCHOOL_FILE.read_text(encoding="utf-8")) if SCHOOL_FILE.exists() else {}
 
 
 def _env(name: str, default: str | None = None) -> str | None:
@@ -65,7 +71,7 @@ def load_settings() -> Settings:
         minsync_bin=_path("MINSYNC_BIN", "~/work/idx_eval/workspace/.autorag/bin/minsync"),
         minsync_dir=_path("MINSYNC_DIR", "~/work/idx_eval/workspace/.autorag/minsync"),
         db_path=_path("DB_PATH", "data/app.db"),
-        docs_dir=_path("DOCS_DIR", "data/docs"),
+        docs_dir=_path("DOCS_DIR", SCHOOL.get("docs_dir", "data/docs")),
         chunk_size=int(_env("CHUNK_SIZE", "512")),
         retrieve_depth=int(_env("RETRIEVE_DEPTH", "10")),
         top_k=int(_env("TOP_K", "5")),

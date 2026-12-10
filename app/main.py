@@ -6,7 +6,7 @@ from fastapi import FastAPI
 from fastapi.responses import FileResponse, PlainTextResponse
 from pydantic import BaseModel
 
-from app.config import ROOT, settings
+from app.config import ROOT, SCHOOL, settings
 from app.db import connect
 from app.pipeline import Config, answer
 from app.retrieve import question_year
@@ -65,6 +65,19 @@ def eval_summary() -> str:
     return path.read_text(encoding="utf-8") if path.exists() else "아직 측정 요약이 없습니다."
 
 
+@app.get("/school")
+def school() -> dict:
+    # 화면이 읽는 학교 설정(config/school.json). 문서 폴더 경로는 화면에 필요 없어 빼고 보낸다
+    return {k: v for k, v in SCHOOL.items() if k != "docs_dir"}
+
+
 @app.get("/")
 def index() -> FileResponse:
+    # 가상 대학 홈페이지 + 챗봇 위젯
     return FileResponse(ROOT / "web" / "index.html")
+
+
+@app.get("/full")
+def full() -> FileResponse:
+    # 단독 질문 화면(영상 백업용)
+    return FileResponse(ROOT / "web" / "full.html")

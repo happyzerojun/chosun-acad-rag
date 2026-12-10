@@ -1,0 +1,21 @@
+{
+  "name": "Dazzi University",
+  "name_ko": "다찌대학교",
+  "tagline": "햇살은 넉넉하게, 학점은 꼼꼼하게",
+  "assistant_title": "학사 도우미",
+  "assistant_subtitle": "공식 안내문 기반",
+  "demo_data_note": "데모 데이터: 조선대학교 공개 학사 안내문 47건",
+  "greeting": "안녕하세요! 학사 규정, 졸업학점, 학사 일정을 물어보세요. 공식 안내문에서 근거를 찾아 답하고, 근거가 없으면 답하지 않아요.",
+  "contact": {
+    "office": "학사팀",
+    "phone": "062-230-6065",
+    "fallback": "소속 단과대학 교학팀(학적변동 공지의 단과대학별 목록)"
+  },
+  "docs_dir": "data/docs",
+  "examples": [
+    {"kind": "규정", "question": "재수강하면 A+ 받을 수 있나요?"},
+    {"kind": "졸업학점", "question": "2024학년도 입학 컴퓨터공학과 졸업이수최소학점은?"},
+    {"kind": "범위 밖", "question": "전남대는 재수강 성적 기준이 어떻게 돼?"}
+  ],
+  "clarify_examples": ["2024학년도 입학 컴퓨터공학과", "2025학년도 입학 공대 공학인증 대상자"]
+}

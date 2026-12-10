@@ -3,157 +3,244 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>조선대 학사 도우미</title>
+  <title>Dazzi University</title>
   <style>
     :root {
       --bg: #F3ECE0; --card: #FBF7EF; --fg: #1A2B22; --sub: #5B6B61; --line: #D9CFBD;
-      --accent: #14532D; --accent-light: #D4E4D9;
+      --accent: #14532D; --accent-2: #1D6B3C; --accent-light: #D4E4D9;
       --warn-bg: #FFF4CC; --warn-line: #E2C25A; --warn-fg: #5A4300;
       --font: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif;
       --mono: "JetBrains Mono", "D2Coding", ui-monospace, monospace;
     }
     * { box-sizing: border-box; }
-    html { scroll-behavior: smooth; }
     body {
       margin: 0; background: var(--bg); color: var(--fg); font: 400 16px/1.6 var(--font);
       letter-spacing: -0.01em; word-break: keep-all; overflow-wrap: break-word;
     }
     .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
-    header.top { height: 72px; border-bottom: 1px solid var(--line); background: var(--bg); position: sticky; top: 0; z-index: 10; }
-    header.top .wrap { height: 100%; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-    .brand { font-weight: 800; font-size: 20px; letter-spacing: -0.03em; }
-    nav { display: flex; gap: 4px; }
-    nav button {
-      min-height: 44px; padding: 0 16px; border: 0; border-radius: 999px; background: transparent;
-      color: var(--sub); font: 600 15px var(--font); cursor: pointer;
+    a { color: inherit; }
+
+    /* ---------- 홈페이지 ---------- */
+    header.top { height: 72px; border-bottom: 1px solid var(--line); background: var(--bg); }
+    header.top .wrap { height: 100%; display: flex; align-items: center; gap: 32px; }
+    .brand { display: flex; align-items: center; gap: 12px; text-decoration: none; }
+    .brand svg { width: 40px; height: 40px; flex: none; }
+    .brand b { font-size: 20px; font-weight: 800; letter-spacing: -0.03em; }
+    .brand small { display: block; font-size: 12px; color: var(--sub); line-height: 1.2; }
+    nav.menu { display: flex; gap: 4px; margin-left: auto; }
+    nav.menu a { padding: 10px 16px; border-radius: 999px; text-decoration: none; font-weight: 600; font-size: 15px; color: var(--sub); }
+    nav.menu a:hover, nav.menu a[aria-current] { color: var(--accent); background: var(--accent-light); }
+
+    .banner {
+      position: relative; overflow: hidden; height: 360px; margin-top: 24px; border-radius: 22px;
+      background: linear-gradient(180deg, #E6EFE4 0%, #F7F1E5 62%, #EADFC9 100%);
     }
-    nav button[aria-selected="true"] { background: var(--accent-light); color: var(--accent); }
-    main.wrap { padding-top: 48px; padding-bottom: 96px; }
-    .hero h1 { margin: 0 0 8px; font-size: 32px; line-height: 1.15; font-weight: 800; letter-spacing: -0.03em; }
-    .hero p { margin: 0 0 24px; color: var(--sub); }
-    form.ask { display: flex; gap: 8px; }
-    form.ask input {
-      flex: 1; min-width: 0; height: 48px; padding: 0 16px; border: 1px solid var(--line); border-radius: 12px;
-      background: var(--card); color: var(--fg); font: 400 16px var(--font);
+    .banner .sun { position: absolute; right: 9%; top: 36px; width: 120px; height: 120px; }
+    .hill { position: absolute; border-radius: 50%; }
+    .hill.h1 { width: 70%; height: 220px; left: -10%; bottom: -120px; background: #1D6B3C; }
+    .hill.h2 { width: 75%; height: 240px; right: -15%; bottom: -150px; background: #14532D; }
+    .hall { position: absolute; bottom: 70px; left: 50%; transform: translateX(-30%); width: 220px; height: 110px; background: var(--card); border: 2px solid var(--fg); border-radius: 6px 6px 0 0; }
+    .hall::before { content: ""; position: absolute; left: 50%; top: -58px; transform: translateX(-50%); border: 110px solid transparent; border-bottom: 56px solid var(--fg); border-top: 0; }
+    .hall i { position: absolute; bottom: 0; width: 18px; height: 70px; background: var(--accent-light); border: 2px solid var(--fg); border-bottom: 0; }
+    .hall i:nth-child(1) { left: 22px; } .hall i:nth-child(2) { left: 72px; } .hall i:nth-child(3) { right: 72px; } .hall i:nth-child(4) { right: 22px; }
+    .hall .door { position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); width: 30px; height: 44px; background: var(--fg); border-radius: 15px 15px 0 0; }
+    .banner .copy { position: absolute; left: 48px; top: 48px; max-width: 460px; }
+    .badge { display: inline-block; padding: 4px 12px; border-radius: 999px; background: var(--accent); color: #fff; font-size: 13px; font-weight: 600; }
+    .banner h1 { margin: 12px 0 8px; font-size: 44px; line-height: 1.15; font-weight: 800; letter-spacing: -0.03em; }
+    .banner p { margin: 0; color: var(--sub); }
+
+    .home-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 24px; margin: 32px 0 96px; }
+    .panel-box { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 24px; }
+    .panel-box h2 { margin: 0 0 12px; font-size: 20px; font-weight: 800; letter-spacing: -0.02em; }
+    .notices { list-style: none; margin: 0; padding: 0; }
+    .notices li { display: flex; gap: 12px; align-items: baseline; padding: 12px 0; border-top: 1px solid var(--line); }
+    .notices li:first-child { border-top: 0; }
+    .tag { flex: none; font-size: 12px; font-weight: 600; color: var(--accent); background: var(--accent-light); border-radius: 999px; padding: 2px 10px; }
+    .notices .t { flex: 1; }
+    .notices time { flex: none; font-size: 14px; color: var(--sub); }
+    .quick a { display: flex; justify-content: space-between; padding: 12px 0; border-top: 1px solid var(--line); text-decoration: none; font-weight: 600; }
+    .quick a:first-of-type { border-top: 0; }
+    .quick a span { color: var(--sub); font-weight: 400; }
+    footer { border-top: 1px solid var(--line); padding: 24px 0 120px; font-size: 14px; color: var(--sub); }
+
+    /* ---------- 챗봇 위젯 ---------- */
+    .bot-btn {
+      position: fixed; right: 24px; bottom: 24px; z-index: 30; width: 64px; height: 64px; border-radius: 50%;
+      border: 0; background: var(--accent); cursor: pointer; box-shadow: 0 8px 24px rgba(11,11,15,.18);
+      display: flex; align-items: center; justify-content: center;
     }
-    form.ask input:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: transparent; }
-    form.ask button {
-      height: 48px; padding: 0 24px; border: 0; border-radius: 12px; background: var(--accent); color: #fff;
-      font: 600 16px var(--font); cursor: pointer;
+    .bot-btn svg { width: 46px; height: 46px; }
+    .bot-btn .hint {
+      position: absolute; right: 76px; bottom: 14px; white-space: nowrap; background: var(--card); color: var(--fg);
+      border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px; font: 600 14px var(--font);
     }
-    form.ask button:disabled { opacity: .6; cursor: progress; }
-    .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 32px; }
-    .chip {
-      min-height: 44px; padding: 8px 16px; border: 1px solid var(--line); border-radius: 999px; background: var(--card);
-      color: var(--fg); font: 400 14px var(--font); cursor: pointer; text-align: left;
+    .chat {
+      position: fixed; right: 24px; bottom: 100px; z-index: 40; width: 420px; height: min(680px, calc(100vh - 124px));
+      display: flex; flex-direction: column; background: var(--bg); border: 1px solid var(--line); border-radius: 22px;
+      box-shadow: 0 8px 24px rgba(11,11,15,.14); overflow: hidden;
+      transform-origin: bottom right; animation: pop 220ms cubic-bezier(.2,.7,.2,1);
     }
+    @keyframes pop { from { opacity: 0; transform: translateY(12px) scale(.98); } to { opacity: 1; transform: none; } }
+    .chat-head { display: flex; gap: 12px; align-items: center; padding: 16px 16px 12px; background: var(--accent); color: #fff; }
+    .chat-head svg { width: 40px; height: 40px; flex: none; }
+    .chat-head b { display: block; font-size: 16px; font-weight: 800; }
+    .chat-head small { display: block; font-size: 12px; color: var(--accent-light); }
+    .chat-head button { margin-left: auto; width: 44px; height: 44px; border: 0; border-radius: 12px; background: transparent; color: #fff; font-size: 24px; cursor: pointer; }
+    .chat-head button:focus-visible { outline: 2px solid #fff; }
+    .log { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 12px; scroll-behavior: smooth; }
+    .msg { max-width: 92%; }
+    .msg.me { align-self: flex-end; background: var(--accent); color: #fff; padding: 10px 14px; border-radius: 16px 16px 4px 16px; }
+    .msg.bot { align-self: flex-start; display: flex; flex-direction: column; gap: 8px; width: 92%; }
+    .bubble { background: var(--card); border: 1px solid var(--line); border-radius: 16px 16px 16px 4px; padding: 14px 16px; animation: appear 280ms cubic-bezier(.2,.7,.2,1); }
+    @keyframes appear { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+    .bubble .label { margin: 0 0 6px; font-size: 13px; font-weight: 600; color: var(--sub); }
+    .answer-body a.cite {
+      display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 20px; padding: 0 6px; margin: 0 2px;
+      border-radius: 999px; background: var(--accent); color: #fff; font: 600 12px var(--font); text-decoration: none; vertical-align: 1px;
+    }
+    .meta { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); font-size: 12px; color: var(--sub); }
+    .meta strong { color: var(--accent); font-weight: 600; }
+    .source { border-radius: 12px; padding: 12px 14px; scroll-margin: 12px; transition: border-color 200ms; }
+    .source.flash { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-light); }
+    .source-head { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; }
+    .marker { flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 24px; height: 22px; padding: 0 7px; border-radius: 999px; background: var(--accent-light); color: var(--accent); font: 600 12px var(--font); }
+    .doc { font: 600 13px var(--mono); }
+    .loc { font-size: 13px; color: var(--sub); }
+    .excerpt { margin: 0; font: 400 13px/1.55 var(--mono); white-space: pre-wrap; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+    .excerpt.open { display: block; }
+    .more { margin-top: 4px; min-height: 36px; padding: 0; border: 0; background: none; color: var(--accent); font: 600 13px var(--font); cursor: pointer; }
+    .source a.url { font-size: 13px; color: var(--accent); }
+    .warn { background: var(--warn-bg); border-color: var(--warn-line); color: var(--warn-fg); }
+    .warn h3, .ask-more h3 { margin: 0 0 6px; font-size: 16px; font-weight: 800; }
+    .warn p { margin: 0 0 6px; } .warn ul { margin: 6px 0 0; padding-left: 20px; }
+    .ask-more { border-color: var(--accent); }
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+    .chip { min-height: 40px; padding: 6px 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); color: var(--fg); font: 400 14px var(--font); cursor: pointer; text-align: left; }
     .chip b { color: var(--accent); font-weight: 600; margin-right: 6px; }
     .chip:hover { border-color: var(--accent); }
-    .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 24px; }
-    .appear { animation: appear 280ms cubic-bezier(.2,.7,.2,1); }
-    @keyframes appear { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
-    .label { font-size: 14px; font-weight: 600; color: var(--sub); margin: 0 0 8px; }
-    .answer-body { font-size: 16px; }
-    .answer-body a.cite {
-      display: inline-flex; align-items: center; justify-content: center; min-width: 24px; height: 22px; padding: 0 6px;
-      margin: 0 2px; border-radius: 999px; background: var(--accent); color: #fff; font: 600 12px var(--font);
-      text-decoration: none; vertical-align: 1px;
-    }
-    .answer-body a.cite:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
-    .meta { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 12px; color: var(--sub); }
-    .meta strong { color: var(--accent); font-weight: 600; }
-    .sources { display: grid; gap: 16px; margin-top: 16px; }
-    .source { scroll-margin-top: 96px; transition: border-color 200ms; }
-    .source.flash { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-light); }
-    .source-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
-    .marker {
-      flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 28px; height: 24px; padding: 0 8px;
-      border-radius: 999px; background: var(--accent-light); color: var(--accent); font: 600 13px var(--font);
-    }
-    .doc { font-weight: 600; font-family: var(--mono); font-size: 14px; }
-    .loc { font-size: 14px; color: var(--sub); }
-    .excerpt {
-      margin: 0; font: 400 14px/1.6 var(--mono); color: var(--fg); white-space: pre-wrap;
-      display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
-    }
-    .excerpt.open { display: block; }
-    .more { margin-top: 8px; min-height: 44px; padding: 0; border: 0; background: none; color: var(--accent); font: 600 14px var(--font); cursor: pointer; }
-    .source a.url { font-size: 14px; color: var(--accent); }
-    .warn { background: var(--warn-bg); border-color: var(--warn-line); color: var(--warn-fg); }
-    .warn h2, .ask-more h2 { margin: 0 0 8px; font-size: 20px; font-weight: 800; letter-spacing: -0.02em; }
-    .warn p { margin: 0 0 8px; }
-    .warn ul { margin: 8px 0 0; padding-left: 20px; }
-    .ask-more { border-color: var(--accent); }
-    .ask-more .chips { margin: 16px 0 0; }
-    .loading { display: flex; align-items: center; gap: 12px; color: var(--sub); }
-    .dots { display: inline-flex; gap: 6px; }
-    .dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); animation: pulse 1.2s infinite ease-in-out; }
+    .loading { display: flex; align-items: center; gap: 10px; color: var(--sub); font-size: 14px; }
+    .dots { display: inline-flex; gap: 5px; }
+    .dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); animation: pulse 1.2s infinite ease-in-out; }
     .dots i:nth-child(2) { animation-delay: .2s; } .dots i:nth-child(3) { animation-delay: .4s; }
     @keyframes pulse { 0%, 80%, 100% { opacity: .25; } 40% { opacity: 1; } }
     .error { border-color: #E5322D; color: #8A1712; }
-    #metrics pre { margin: 0; font: 400 13px/1.6 var(--mono); white-space: pre-wrap; overflow-x: auto; }
+    form.send { display: flex; gap: 8px; padding: 12px; border-top: 1px solid var(--line); background: var(--card); }
+    form.send input { flex: 1; min-width: 0; height: 48px; padding: 0 14px; border: 1px solid var(--line); border-radius: 12px; background: #fff; font: 400 16px var(--font); color: var(--fg); }
+    form.send input:focus { outline: 2px solid var(--accent); border-color: transparent; }
+    form.send button { height: 48px; padding: 0 18px; border: 0; border-radius: 12px; background: var(--accent); color: #fff; font: 600 16px var(--font); cursor: pointer; }
+    form.send button:disabled { opacity: .6; cursor: progress; }
     [hidden] { display: none !important; }
-    @media (max-width: 640px) {
+
+    @media (max-width: 760px) {
       .wrap { padding: 0 16px; }
-      main.wrap { padding-top: 32px; padding-bottom: 64px; }
-      .hero h1 { font-size: 28px; }
-      form.ask { flex-direction: column; }
-      form.ask input { flex: none; }
-      form.ask button { width: 100%; }
-      .card { padding: 20px; }
+      header.top .wrap { gap: 12px; }
+      nav.menu { display: none; }
+      .banner { height: 300px; }
+      .banner .copy { left: 20px; top: 24px; right: 20px; }
+      .banner h1 { font-size: 30px; }
+      .banner .sun { width: 56px; height: 56px; top: 16px; right: 16px; }
+      .hall { display: none; }
+      .home-grid { grid-template-columns: 1fr; }
+      .bot-btn .hint { display: none; }
+      .chat { inset: 0; width: 100%; height: 100%; border-radius: 0; border: 0; }
     }
     @media (prefers-reduced-motion: reduce) {
-      html { scroll-behavior: auto; }
-      .appear, .dots i { animation: none; }
-      .dots i { opacity: 1; }
+      .chat, .bubble, .dots i { animation: none; }
+      .log { scroll-behavior: auto; }
     }
   </style>
 </head>
 <body>
+  <!-- 선글라스 낀 해님: 원 + 햇살 선 + 검은 선글라스. 직접 그린 단순 도형 -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="sun" viewBox="0 0 64 64">
+      <g stroke="var(--ray, #14532D)" stroke-width="4" stroke-linecap="round">
+        <line x1="32" y1="3" x2="32" y2="10"/><line x1="32" y1="54" x2="32" y2="61"/>
+        <line x1="3" y1="32" x2="10" y2="32"/><line x1="54" y1="32" x2="61" y2="32"/>
+        <line x1="11.5" y1="11.5" x2="16.5" y2="16.5"/><line x1="47.5" y1="47.5" x2="52.5" y2="52.5"/>
+        <line x1="11.5" y1="52.5" x2="16.5" y2="47.5"/><line x1="47.5" y1="16.5" x2="52.5" y2="11.5"/>
+      </g>
+      <circle cx="32" cy="32" r="18" fill="var(--face, #D4E4D9)" stroke="var(--ray, #14532D)" stroke-width="3"/>
+      <rect x="18" y="25" width="12" height="9" rx="3" fill="#0B0B0F"/>
+      <rect x="34" y="25" width="12" height="9" rx="3" fill="#0B0B0F"/>
+      <path d="M30 28h4" stroke="#0B0B0F" stroke-width="2.5"/>
+      <path d="M25 40q7 5 14 0" fill="none" stroke="#0B0B0F" stroke-width="2.5" stroke-linecap="round"/>
+    </symbol>
+  </svg>
+
   <header class="top">
     <div class="wrap">
-      <div class="brand">조선대 학사 도우미</div>
-      <nav role="tablist" aria-label="화면">
-        <button role="tab" aria-selected="true" data-tab="ask">질문</button>
-        <button role="tab" aria-selected="false" data-tab="metrics">지표</button>
+      <a class="brand" href="/">
+        <svg aria-hidden="true"><use href="#sun"/></svg>
+        <span><b data-school="name">Dazzi University</b><small data-school="name_ko">다찌대학교</small></span>
+      </a>
+      <nav class="menu" aria-label="주 메뉴">
+        <a href="#">대학소개</a><a href="#">입학</a><a href="#" aria-current="page">학사</a><a href="#">캠퍼스생활</a>
       </nav>
     </div>
   </header>
 
   <main class="wrap">
-    <section id="ask">
-      <div class="hero">
-        <h1>조선대 학사 도우미</h1>
-        <p>공식 학사 안내문을 근거로 답하고, 근거가 없으면 답하지 않습니다</p>
+    <section class="banner" aria-label="캠퍼스 배너">
+      <svg class="sun" style="--face:#F7E3A1;--ray:#1D6B3C" aria-hidden="true"><use href="#sun"/></svg>
+      <div class="hill h1"></div><div class="hill h2"></div>
+      <div class="hall" aria-hidden="true"><i></i><i></i><i></i><i></i><span class="door"></span></div>
+      <div class="copy">
+        <span class="badge">2026학년도 2학기</span>
+        <h1 data-school="tagline">햇살은 넉넉하게, 학점은 꼼꼼하게</h1>
+        <p>학사 규정이 헷갈리면 오른쪽 아래 해님을 눌러 물어보세요.</p>
       </div>
-      <form class="ask" id="ask-form">
-        <label for="q" hidden>질문</label>
-        <input id="q" name="q" type="text" autocomplete="off" placeholder="예: 휴학은 몇 번까지 할 수 있어요?" required>
-        <button type="submit" id="send">질문하기</button>
-      </form>
-      <div class="chips" aria-label="예시 질문">
-        <button class="chip" type="button" data-q="재수강하면 A+ 받을 수 있나요?"><b>규정</b>재수강하면 A+ 받을 수 있나요?</button>
-        <button class="chip" type="button" data-q="2024학년도 입학 컴퓨터공학과 졸업이수최소학점은?"><b>졸업학점</b>2024학년도 입학 컴퓨터공학과 졸업이수최소학점은?</button>
-        <button class="chip" type="button" data-q="전남대는 재수강 성적 기준이 어떻게 돼?"><b>범위 밖</b>전남대는 재수강 성적 기준이 어떻게 돼?</button>
-      </div>
-      <div id="result" aria-live="polite"></div>
     </section>
 
-    <section id="metrics" hidden>
-      <div class="hero">
-        <h1>같은 질문 34개로 잰 측정 결과</h1>
-        <p>eval/results/summary.md를 그대로 보여 줍니다</p>
-      </div>
-      <div class="card"><pre id="summary">불러오는 중</pre></div>
-    </section>
+    <div class="home-grid">
+      <section class="panel-box" aria-labelledby="notice-title">
+        <h2 id="notice-title">학사 공지</h2>
+        <ul class="notices">
+          <li><span class="tag">학사</span><span class="t">기말고사 기간 도서관 3층 낮잠 금지 안내(코골이 민원 접수)</span><time>12.08</time></li>
+          <li><span class="tag">캠퍼스</span><span class="t">중앙 잔디밭 선글라스 착용 권장, 해님 교수의 특별 요청</span><time>12.05</time></li>
+          <li><span class="tag">생활</span><span class="t">학생식당 금요일 메뉴에 붕어빵 추가, 팥과 슈크림 중 고르기</span><time>12.02</time></li>
+          <li><span class="tag">입학</span><span class="t">2027학년도 신입생 환영 행사, 자기소개는 30초 이내</span><time>11.28</time></li>
+        </ul>
+      </section>
+      <section class="panel-box quick" aria-labelledby="quick-title">
+        <h2 id="quick-title">학사 바로가기</h2>
+        <a href="#">수강신청 <span>9.1~9.7 정정</span></a>
+        <a href="#">휴학과 복학 <span>학적변동</span></a>
+        <a href="#">졸업 요건 <span>입학년도별</span></a>
+      </section>
+    </div>
   </main>
+  <footer><div class="wrap"><span data-school="name">Dazzi University</span>는 데모용 가상 대학입니다. 챗봇 답은 <span data-school="demo_data_note">데모 데이터</span>를 근거로 합니다.</div></footer>
+
+  <button class="bot-btn" id="bot-btn" type="button" aria-expanded="false" aria-controls="chat" aria-label="학사 도우미 열기">
+    <svg aria-hidden="true" style="--face:#F3ECE0;--ray:#F3ECE0"><use href="#sun"/></svg>
+    <span class="hint">학사 도우미에게 물어보기</span>
+  </button>
+
+  <section class="chat" id="chat" role="dialog" aria-label="학사 도우미" hidden>
+    <div class="chat-head">
+      <svg aria-hidden="true" style="--face:#F3ECE0;--ray:#F3ECE0"><use href="#sun"/></svg>
+      <div><b><span data-school="assistant_title">학사 도우미</span> · <span data-school="assistant_subtitle">공식 안내문 기반</span></b>
+        <small data-school="demo_data_note">데모 데이터: 조선대학교 공개 학사 안내문 47건</small></div>
+      <button type="button" id="close" aria-label="닫기">×</button>
+    </div>
+    <div class="log" id="log" aria-live="polite"></div>
+    <form class="send" id="send-form">
+      <label for="q" hidden>질문</label>
+      <input id="q" type="text" autocomplete="off" placeholder="학사 규정이나 졸업학점을 물어보세요" required>
+      <button type="submit" id="send">보내기</button>
+    </form>
+  </section>
 
   <script>
     const $ = (s, el = document) => el.querySelector(s);
-    const result = $("#result");
+    const log = $("#log");
     let model = "Qwen";
-    fetch("/meta").then(r => r.ok ? r.json() : null).then(m => { if (m && m.model) model = m.model; }).catch(() => {});
+    let school = { contact: { office: "학사팀", phone: "062-230-6065", fallback: "소속 단과대학 교학팀" }, examples: [], clarify_examples: [] };
+    let seq = 0;  // 답마다 근거 카드 id를 따로 둔다(대화에 답이 여러 개 쌓이므로)
 
+    const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const range = (a, b, unit) => !a ? "" : (!b || a === b ? `${a}${unit}` : `${a}~${b}${unit}`);
     const REASONS = {
       not_found: "근거 문서에서 이 질문의 답을 찾지 못했습니다.",
       low_cos: "질문과 가까운 학사 안내문이 없습니다.",
@@ -162,133 +249,120 @@
       upstream_error: "답 생성 서버가 응답하지 않았습니다. 아래 검색 근거만 보여 드립니다.",
     };
 
-    const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-
-    function renderAnswer(text, markers) {
-      let h = esc(text);
-      h = h.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
-      h = h.replace(/^\s*[*-]\s+/gm, "• ");
-      h = h.replace(/\[(T?\d{1,2})\]/g, (m, k) =>
-        markers.has(k) ? `<a class="cite" href="#src-${k}" data-k="${k}" aria-label="근거 ${k}로 이동">${k}</a>` : m);
+    function renderAnswer(text, markers, id) {
+      let h = esc(text).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").replace(/^\s*[*-]\s+/gm, "• ");
+      h = h.replace(/\[(T?\d{1,2})\]/g, (m, k) => markers.has(k) ? `<a class="cite" href="#a${id}-src-${k}" data-target="a${id}-src-${k}" aria-label="근거 ${k}로 이동">${k}</a>` : m);
       return h.replace(/\n/g, "<br>");
     }
 
-    const range = (a, b, unit) => !a ? "" : (!b || a === b ? `${a}${unit}` : `${a}~${b}${unit}`);
-
-    function sourceCard(s) {
-      const loc = s.kind === "tool"
-        ? "표 조회 도구"
-        : [range(s.line_start, s.line_end, "줄"), range(s.page_start, s.page_end, "쪽")].filter(Boolean).join(", ");
-      // 문서 앞 머리말(--- doc_id … ---)은 원문이 아니라 발췌에서 뺀다
-      const body = String(s.text || "").replace(/^---\n[\s\S]*?\n---\n?/, "");
+    function sourceCard(s, id) {
+      const loc = s.kind === "tool" ? "표 조회 도구" : [range(s.line_start, s.line_end, "줄"), range(s.page_start, s.page_end, "쪽")].filter(Boolean).join(", ");
+      const body = String(s.text || "").replace(/^---\n[\s\S]*?\n---\n?/, "");  // 문서 머리말은 원문이 아니다
       const lines = body.split("\n").map(x => x.trim()).filter(Boolean);
-      return `<article class="card source appear" id="src-${esc(s.marker)}">
-        <div class="source-head">
-          <span class="marker">${esc(s.marker)}</span>
-          <span class="doc">${esc(s.doc)}</span>
-          ${loc ? `<span class="loc">${esc(loc)}</span>` : ""}
-        </div>
+      return `<article class="bubble source" id="a${id}-src-${esc(s.marker)}">
+        <div class="source-head"><span class="marker">${esc(s.marker)}</span><span class="doc">${esc(s.doc)}</span>${loc ? `<span class="loc">${esc(loc)}</span>` : ""}</div>
         <p class="excerpt">${esc(lines.join("\n"))}</p>
         ${lines.length > 3 ? `<button class="more" type="button">원문 더 보기</button>` : ""}
         ${s.url ? `<div><a class="url" href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.title || "원문 페이지")}</a></div>` : ""}
       </article>`;
     }
 
-    function metaLine(d) {
-      const sec = (d.latency_ms / 1000).toFixed(1);
-      const gen = d.tokens && d.tokens.input ? `생성 <strong>${esc(model)}</strong>` : "생성 없음";
-      return `<div class="meta">검색 <strong>AutoRAG Agent</strong> · ${gen} · ${sec}초</div>`;
-    }
+    const metaLine = d => `<div class="meta">검색 <strong>AutoRAG Agent</strong> · 생성 <strong>${esc(model)}</strong> · ${(d.latency_ms / 1000).toFixed(1)}초</div>`;
+    const chips = (items, prefix) => `<div class="chips">${items.map(x => `<button class="chip" type="button" data-q="${esc(x.q)}"><b>${esc(x.kind)}</b>${esc(x.label || x.q)}</button>`).join("")}</div>`;
 
-    function render(d, question) {
+    function botHTML(d, question) {
+      const id = ++seq;
       const isClarify = !d.refused && d.route === "number" && d.sources.length === 0 && /조건 필요/.test(d.answer);
       if (isClarify) {
-        result.innerHTML = `<div class="card ask-more appear">
-          <h2>조건을 하나 더 알려 주세요</h2>
-          <div class="answer-body">${renderAnswer(d.answer, new Set())}</div>
-          <div class="chips">
-            <button class="chip" type="button" data-q="${esc("2024학년도 입학 컴퓨터공학과 " + question)}"><b>예</b>2024학년도 입학 컴퓨터공학과</button>
-            <button class="chip" type="button" data-q="${esc("2025학년도 입학 공대 공학인증 대상자 " + question)}"><b>예</b>2025학년도 입학 공대 공학인증 대상자</button>
-          </div>
-          <div class="meta">표 조회 도구 조건 확인(검색·생성 없음) · ${(d.latency_ms / 1000).toFixed(1)}초</div>
-        </div>`;
-        return;
+        const ex = (school.clarify_examples || []).map(c => ({ kind: "예", q: `${c} ${question}`, label: c }));
+        return `<div class="bubble ask-more"><h3>조건을 하나 더 알려 주세요</h3>
+          <div class="answer-body">${renderAnswer(d.answer, new Set(), id)}</div>
+          <div style="margin-top:10px">${chips(ex)}</div>
+          <div class="meta">표 조회 도구 조건 확인(검색·생성 없음) · ${(d.latency_ms / 1000).toFixed(1)}초</div></div>`;
       }
       if (d.refused) {
-        result.innerHTML = `<div class="card warn appear" role="status">
-          <h2>학교 공식 안내에서 찾지 못했습니다</h2>
+        const c = school.contact || {};
+        return `<div class="bubble warn" role="status"><h3>학교 공식 안내에서 찾지 못했습니다</h3>
           <p>${esc(REASONS[d.refuse_reason] || "근거를 확인하지 못했습니다.")}</p>
-          <ul>
-            <li>학사팀 062-230-6065</li>
-            <li>소속 단과대학 교학팀(학적변동 공지의 단과대학별 목록)</li>
-          </ul>
-          ${metaLine(d)}
-        </div>
-        ${d.sources.length ? `<div class="sources">${d.sources.map(sourceCard).join("")}</div>` : ""}`;
-        return;
+          <ul><li>${esc(c.office)} ${esc(c.phone)}</li><li>${esc(c.fallback)}</li></ul>${metaLine(d)}</div>
+          ${d.sources.map(s => sourceCard(s, id)).join("")}`;
       }
       const markers = new Set(d.sources.map(s => String(s.marker)));
-      result.innerHTML = `<div class="card appear">
-          <p class="label">답 · ${esc(d.basis_year)}학년도 기준</p>
-          <div class="answer-body">${renderAnswer(d.answer, markers)}</div>
-          ${metaLine(d)}
-        </div>
-        <div class="sources">${d.sources.map(sourceCard).join("")}</div>`;
+      return `<div class="bubble"><p class="label">답 · ${esc(d.basis_year)}학년도 기준</p>
+          <div class="answer-body">${renderAnswer(d.answer, markers, id)}</div>${metaLine(d)}</div>
+        ${d.sources.map(s => sourceCard(s, id)).join("")}`;
+    }
+
+    function addMsg(cls, html) {
+      const el = document.createElement("div");
+      el.className = `msg ${cls}`;
+      el.innerHTML = html;
+      log.appendChild(el);
+      el.scrollIntoView({ block: "start" });
+      return el;
     }
 
     async function ask(question) {
       const btn = $("#send");
       btn.disabled = true;
+      addMsg("me", esc(question));
       const t0 = Date.now();
-      result.innerHTML = `<div class="card loading" role="status"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
-        <span>AutoRAG Agent로 학사 안내문을 찾고 Qwen이 답을 쓰는 중 <span id="elapsed">0</span>초</span></div>`;
-      const timer = setInterval(() => { const e = $("#elapsed"); if (e) e.textContent = Math.floor((Date.now() - t0) / 1000); }, 500);
+      const wait = addMsg("bot", `<div class="bubble loading" role="status"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span>AutoRAG Agent로 안내문을 찾고 답을 쓰는 중 <span class="elapsed">0</span>초</span></div>`);
+      const timer = setInterval(() => { const e = $(".elapsed", wait); if (e) e.textContent = Math.floor((Date.now() - t0) / 1000); }, 500);
       try {
         const r = await fetch("/ask", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question }) });
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
-        render(await r.json(), question);
+        wait.innerHTML = botHTML(await r.json(), question);
       } catch (e) {
-        result.innerHTML = `<div class="card error" role="alert">요청이 실패했습니다(${esc(e.message)}). 잠시 뒤 다시 질문해 주세요.</div>`;
+        wait.innerHTML = `<div class="bubble error" role="alert">요청이 실패했습니다(${esc(e.message)}). 잠시 뒤 다시 질문해 주세요.</div>`;
       } finally {
         clearInterval(timer);
         btn.disabled = false;
+        wait.scrollIntoView({ block: "start" });
       }
     }
 
-    $("#ask-form").addEventListener("submit", e => {
+    function greet() {
+      addMsg("bot", `<div class="bubble">${esc(school.greeting || "안녕하세요! 학사 규정을 물어보세요.")}</div>
+        ${chips((school.examples || []).map(x => ({ kind: x.kind, q: x.question })))}`);
+    }
+
+    function openChat(open) {
+      $("#chat").hidden = !open;
+      $("#bot-btn").setAttribute("aria-expanded", String(open));
+      if (open) { if (!log.children.length) greet(); $("#q").focus(); } else { $("#bot-btn").focus(); }
+    }
+
+    $("#bot-btn").addEventListener("click", () => openChat($("#chat").hidden));
+    $("#close").addEventListener("click", () => openChat(false));
+    document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("#chat").hidden) openChat(false); });
+    $("#send-form").addEventListener("submit", e => {
       e.preventDefault();
       const q = $("#q").value.trim();
-      if (q) ask(q);
+      if (q) { $("#q").value = ""; ask(q); }
     });
-
-    document.addEventListener("click", e => {
+    log.addEventListener("click", e => {
       const chip = e.target.closest(".chip[data-q]");
-      if (chip) { $("#q").value = chip.dataset.q; ask(chip.dataset.q); return; }
+      if (chip) { ask(chip.dataset.q); return; }
       const cite = e.target.closest("a.cite");
       if (cite) {
         e.preventDefault();
-        const card = document.getElementById("src-" + cite.dataset.k);
-        if (card) {
-          card.scrollIntoView({ block: "center" });
-          card.classList.add("flash");
-          setTimeout(() => card.classList.remove("flash"), 1600);
-        }
+        const card = document.getElementById(cite.dataset.target);
+        if (card) { card.scrollIntoView({ block: "center" }); card.classList.add("flash"); setTimeout(() => card.classList.remove("flash"), 1600); }
         return;
       }
       const more = e.target.closest(".more");
-      if (more) {
-        const ex = more.previousElementSibling;
-        ex.classList.toggle("open");
-        more.textContent = ex.classList.contains("open") ? "접기" : "원문 더 보기";
-      }
+      if (more) { const ex = more.previousElementSibling; ex.classList.toggle("open"); more.textContent = ex.classList.contains("open") ? "접기" : "원문 더 보기"; }
     });
 
-    document.querySelectorAll("nav button").forEach(b => b.addEventListener("click", () => {
-      document.querySelectorAll("nav button").forEach(x => x.setAttribute("aria-selected", String(x === b)));
-      $("#ask").hidden = b.dataset.tab !== "ask";
-      $("#metrics").hidden = b.dataset.tab !== "metrics";
-      if (b.dataset.tab === "metrics") fetch("/eval/summary").then(r => r.text()).then(t => { $("#summary").textContent = t; });
-    }));
+    fetch("/meta").then(r => r.ok ? r.json() : null).then(m => { if (m && m.model) model = m.model; }).catch(() => {});
+    fetch("/school").then(r => r.ok ? r.json() : null).then(s => {
+      if (!s) return;
+      school = s;
+      document.querySelectorAll("[data-school]").forEach(el => { const v = s[el.dataset.school]; if (v) el.textContent = v; });
+      document.title = s.name || document.title;
+    }).catch(() => {});
   </script>
 </body>
 </html>
