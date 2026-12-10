@@ -32,6 +32,8 @@ _IGNORE = [
     re.compile(r"\b[A-Z]\d\d_\S+"),                 # 문서 파일명
     re.compile(r"0\d{1,2}-\d{3,4}-\d{4}"),          # 부서 대표 번호(문의처 고정 안내)
     re.compile(r"[①②③]"),
+    # 프롬프트가 붙이게 한 기준 표시("2026학년도 2학기 기준"). 연도만 예외로 두고 학기를 빠뜨려 데모 1이 거절됐다
+    re.compile(r"20\d\d\s*학년도(?:\s*[12]\s*학기)?\s*기준"),
 ]
 
 
@@ -51,7 +53,11 @@ def citations_ok(answer: str, passed: list[dict], tools: list[dict], question: s
     if any(t not in {x["marker"] for x in tools} for t in tmarks):
         return False
     # 답에 나온 숫자·날짜가 인용한 청크(또는 도구 결과) 원문에 있어야 한다
-    evidence = " ".join([h["text"] for h in passed if h["marker"] in nums] + [t["text"] for t in tools] + [question])
+    # 근거 = 인용한 청크 원문 + 그 청크와 함께 [n]으로 전달한 출처 머리(문서명·제목·절 제목·줄 번호)
+    cited = [h for h in passed if h["marker"] in nums]
+    heads = [f"{h.get('doc', '')} {h.get('title', '')} {h.get('heading', '')} {h.get('line_start') or ''} {h.get('line_end') or ''}"
+             for h in cited]
+    evidence = " ".join([h["text"] for h in cited] + heads + [t["text"] for t in tools] + [question])
     have = set(_NUM.findall(evidence))
     for n in _numbers(answer):
         if n in have or n.lstrip("0") in {x.lstrip("0") for x in have}:
