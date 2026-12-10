@@ -329,7 +329,9 @@
         const c = school.contact || {};
         return `<div class="bubble warn" role="status"><h3>학교 공식 안내에서 찾지 못했습니다</h3>
           <p>${esc(REASONS[d.refuse_reason] || "근거를 확인하지 못했습니다.")}</p>
-          <ul><li>${esc(c.office)} ${esc(c.phone)}</li><li>${esc(c.fallback)}</li></ul>
+          <ul><li>${esc(c.office)} ${esc(c.phone)}</li><li>${esc(c.fallback)}${c.fallback_link_text ? `(${c.fallback_url
+            ? `<a href="${esc(c.fallback_url)}" target="_blank" rel="noopener">${esc(c.fallback_link_text)}</a>`
+            : esc(c.fallback_link_text)})` : ""}</li></ul>
           <button class="speak" type="button" aria-pressed="false" data-say="${esc(`학교 공식 안내에서 찾지 못했습니다. ${c.office} ${c.phone} 또는 ${c.fallback}에 문의하세요.`)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg>읽어 주기</button>${metaLine(d)}<details class="trace" data-qid="${d.query_id}"><summary>답을 찾은 과정</summary><div class="trace-body">불러오는 중</div></details></div>
           ${d.sources.map(s => sourceCard(s, id)).join("")}`;
       }

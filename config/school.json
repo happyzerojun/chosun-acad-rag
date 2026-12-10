@@ -9,7 +9,9 @@
   "contact": {
     "office": "학사팀",
     "phone": "062-230-6065",
-    "fallback": "소속 단과대학 교학팀(학적변동 공지의 단과대학별 목록)"
+    "fallback": "소속 단과대학 교학팀",
+    "fallback_link_text": "학적변동 공지의 단과대학별 목록",
+    "fallback_url": "https://acguide.chosun.ac.kr/bbs/acguide/793/232565/artclView.do"
   },
   "docs_dir": "data/docs",
   "examples": [
