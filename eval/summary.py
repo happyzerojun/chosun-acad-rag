@@ -19,6 +19,7 @@ LINES = [
     "③ 희소 검색 + 장치 3개: AutoRAG Agent(MinSync sparse)",
     "④ + 의미 검색: AutoRAG Agent(MinSync hybrid)",
     "⑤ + Qwen 임베딩(text-embedding-v4)",
+    "(참고) 서비스 경로: Agent lite retrieve(hybrid) + 장치 3개",
 ]
 STATE_FILE = RESULTS_DIR / "state.json"   # τ, ④·⑤ 상태, 표 아래 메모
 
