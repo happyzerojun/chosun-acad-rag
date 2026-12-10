@@ -75,7 +75,11 @@ def _strip_md(path: str) -> str:
 
 def minsync(question: str, method: str, k: int) -> list[Hit]:
     cmd = [str(settings.minsync_bin), "query", "--mode", method, "-k", str(k), "--format", "json", question]
-    out = subprocess.run(cmd, cwd=settings.minsync_dir, capture_output=True, text=True, timeout=TIMEOUT_S)
+    env = dict(os.environ)
+    if settings.qwen_api_key and not env.get("OPENAI_API_KEY"):
+        # API 임베더(openai:…) 색인(⑤ idx_qwen)용. 이 하위 프로세스에만 넘긴다
+        env["OPENAI_API_KEY"] = settings.qwen_api_key
+    out = subprocess.run(cmd, cwd=settings.minsync_dir, env=env, capture_output=True, text=True, timeout=TIMEOUT_S)
     if out.returncode != 0:
         raise RuntimeError(f"minsync 실패(exit {out.returncode}): {out.stderr.strip()[:300]}")
     hits = []
@@ -173,6 +177,9 @@ def _doc_years() -> dict[str, int | None]:
 
 def agent_config_id(conn: sqlite3.Connection, retriever: str) -> int:
     name, size, overlap = AGENT_CONFIGS[retriever]
+    # 다른 Agent 색인(예: ⑤ ~/work/idx_qwen)이면 이름을 바꿔 청크를 따로 둔다
+    index = next((part for part in settings.minsync_dir.parts if part.startswith("idx_")), "idx_eval")
+    name = name.replace("idx_eval", index)
     conn.execute(
         "INSERT OR IGNORE INTO index_configs(name, chunk_size, overlap, embed_model) VALUES (?, ?, ?, ?)",
         (name, size, overlap, name),

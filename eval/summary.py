@@ -125,10 +125,69 @@ def build() -> str:
                 out.append(f"| {name} | {m['n']} | {fmt(m['hit@5'])} | {fmt(m['mrr'])} | {fmt(m['value_acc'])} | "
                            f"{fmt(m['notfound_acc'])} | {fmt(m['false_refusal'])} | {m['hallucinated']} |")
             out.append("")
+    out.extend(compare(conn, found, tau))
     for extra in st.get("appendix", []):
         out.append(extra)
     conn.close()
     return "\n".join(out) + "\n"
+
+
+def _ok(conn, run_id: int, tau: float | None) -> dict[str, int]:
+    """문항별 정답 여부. 범위 밖: 거절. 그 밖: 거절 안 함 + 값이 있으면 값 일치 + 검색 대상 유형이면 gold 5위 안."""
+    out = {}
+    for r in conn.execute(
+        """SELECT q.code, q.qtype, q.expected_refusal, e.value_ok, e.gold_rank, a.refused, a.refuse_reason,
+                  (SELECT dense_cos FROM retrievals WHERE query_id = e.query_id AND rank = 1) AS cos1
+           FROM eval_results e JOIN eval_questions q ON q.id = e.eval_question_id JOIN answers a ON a.query_id = e.query_id
+           WHERE e.eval_run_id = ? AND q.exclude_from_agg = 0""", (run_id,)):
+        refused = r["refused"]
+        if tau is not None and r["cos1"] is not None and r["refuse_reason"] in (None, "low_cos"):
+            refused = int(r["cos1"] < tau)
+        if r["expected_refusal"]:
+            ok = int(bool(refused))
+        else:
+            hit_ok = r["qtype"] not in ("규정", "일정", "다단계", "충돌") or (r["gold_rank"] is not None and r["gold_rank"] <= 5)
+            ok = int(not refused and r["value_ok"] != 0 and hit_ok)
+        out[r["code"]] = ok
+    return out
+
+
+def compare(conn, found: dict, tau: float | None) -> list[str]:
+    a = next((v for k, v in found.items() if k.startswith("③")), None)
+    b = next((v for k, v in found.items() if k.startswith("④")), None)
+    if not (a and b):
+        return []
+    ra, rb = a[0][0], b[0][0]
+    out = ["## 핵심 비교: ③ 희소 검색 + 장치 3개 vs ④ + 의미 검색 (1회차 실행 %d vs %d, 같은 장치·같은 τ)" % (ra, rb), "",
+           "| 구분 | n | hit@5 ③→④ | 값 정확도 ③→④ | 범위 밖 거절 ③→④ | 오거절 ③→④ | 정답 문항 ③→④ | 비고 |",
+           "|---|---|---|---|---|---|---|---|"]
+    oka, okb = _ok(conn, ra, tau), _ok(conn, rb, tau)
+    codes = conn.execute("SELECT code, qtype, expr_diff FROM eval_questions WHERE exclude_from_agg = 0").fetchall()
+    best = None
+    for name, where, pick in [("전체", "1=1", lambda c: True),
+                              *[(t, f"q.qtype = '{t}'", (lambda t: lambda c: c["qtype"] == t)(t)) for t in TYPES],
+                              ("표현차 Y", "q.expr_diff = 1", lambda c: c["expr_diff"] == 1),
+                              ("표현차 N", "q.expr_diff = 0", lambda c: c["expr_diff"] == 0)]:
+        ma, mb = metrics(conn, ra, where, tau), metrics(conn, rb, where, tau)
+        sel = [c["code"] for c in codes if pick(c)]
+        na, nb = sum(oka.get(c, 0) for c in sel), sum(okb.get(c, 0) for c in sel)
+        note = "우연일 수 있음" if abs(nb - na) <= 2 and na != nb else ("차이 없음" if na == nb else "")
+        if name not in ("전체",) and (best is None or nb - na > best[1]):
+            best = (name, nb - na)
+        arrow = lambda k: f"{fmt(ma[k])}→{fmt(mb[k])}"
+        out.append(f"| {name} | {ma['n']} | {arrow('hit@5')} | {arrow('value_acc')} | {arrow('notfound_acc')} | "
+                   f"{arrow('false_refusal')} | {na}→{nb} | {note} |")
+    gained = sorted(c for c in oka if okb.get(c) and not oka[c])
+    lost = sorted(c for c in oka if oka[c] and not okb.get(c))
+    fa, fb = metrics(conn, ra, tau=tau), metrics(conn, rb, tau=tau)
+    out += ["",
+            f"RAM 증가량 {(fb['peak_ram_mb'] - fa['peak_ram_mb']) / 1024:+.2f}GB, 지연 p50 증가량 {fb['latency_p50'] - fa['latency_p50']:+.2f}초, "
+            f"검색 지연 평균 {fa['retrieval_avg']:.2f}초 → {fb['retrieval_avg']:.2f}초.",
+            f"의미 검색을 더해 새로 맞힌 문항 {len(gained)}개({', '.join(gained) or '없음'}) / 오히려 틀린 문항 {len(lost)}개({', '.join(lost) or '없음'}).",
+            ("의미 검색이 차이를 낸 유형: " + (f"{best[0]}(정답 문항 {best[1]:+d})" if best and best[1] > 0 else "차이 없음")
+             + ". 34문항 표본이라 1~2문항 차이는 우연일 수 있음."),
+            "정답 문항 = 범위 밖은 거절, 그 밖은 거절하지 않고 값이 있으면 값 일치, 검색 대상 유형(규정·일정·다단계·충돌)은 근거가 5위 안.", ""]
+    return out
 
 
 def write() -> None:
