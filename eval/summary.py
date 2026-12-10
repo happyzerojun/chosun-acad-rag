@@ -17,6 +17,7 @@ LINES = [
     "②′ (참고) 키워드: AutoRAG Agent(MinSync BM25)",
     "② 희소 검색: AutoRAG Agent(MinSync sparse)",
     "③ 희소 검색 + 장치 3개: AutoRAG Agent(MinSync sparse)",
+    "③ 수정 후(다단계에도 표 조회 도구): AutoRAG Agent(MinSync sparse) + 장치 3개",
     "④ + 의미 검색: AutoRAG Agent(MinSync hybrid)",
     "⑤ + Qwen 임베딩(text-embedding-v4)",
     "(참고) 서비스 경로: Agent lite retrieve(hybrid) + 장치 3개",

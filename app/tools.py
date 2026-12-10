@@ -123,6 +123,15 @@ def course_credits(q: str) -> list[dict]:
     }]
 
 
+def supporting(q: str) -> list[dict]:
+    """다단계형(예: '2024학번 컴공 4학년 1학기 최소 몇 학점')의 보조 근거.
+    입학년도와 학과가 질문에 모두 있을 때만 졸업학점 표 행을 돌려주고, 되묻지 않는다."""
+    if admission_year(q) is None or _dept_filter(q) is None:
+        return []
+    results, _ = graduation_credits(q)
+    return results
+
+
 def lookup(q: str) -> tuple[list[dict], str | None]:
     """숫자형 질문의 표 조회. (도구 결과 목록, 되묻는 문장 또는 None)"""
     courses = course_credits(q)

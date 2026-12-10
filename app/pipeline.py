@@ -69,6 +69,10 @@ def answer(conn: sqlite3.Connection, question: str, cfg: Config, source: str = "
     if cfg.guards and route == "number":
         from app import tools
         tool_results, clarify = tools.lookup(question)
+    elif cfg.guards and route != "out":
+        # 다단계형: 규정 질문이라도 입학년도·학과가 있으면 졸업학점 표 행을 보조 근거로 함께 넘긴다
+        from app import tools
+        tool_results = tools.supporting(question)
 
     retrieval = Retrieval(retriever=cfg.retriever)
     if reuse_query_id is not None:
