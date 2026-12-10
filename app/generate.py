@@ -107,3 +107,27 @@ def generate(question: str, chunks: list[dict] | None, tools: list[dict] | None 
         latency_ms=(time.perf_counter() - t0) * 1000,
         model=resp.model or model,
     )
+
+
+DECOMPOSE_PROMPT = """학사 질문을 답하려면 서로 다른 안내문 두 곳을 이어 봐야 할 수 있다.
+질문을 검색하기 좋은 하위 질문 최대 2개로 나눠라. 입학년도·학과 같은 조건은 필요한 하위 질문에 그대로 넣는다.
+JSON 문자열 배열 하나만 출력한다. 예: ["2024학번 컴퓨터공학과 졸업이수학점", "졸업이수학점 140학점 학과의 4학년 1학기 수강신청 학점"]"""
+
+
+def decompose(question: str, timeout_s: float = 10.0) -> tuple[list[str], int, int]:
+    """다단계 질문 → 하위 질문(최대 2개), 입력·출력 토큰. 실패하면 빈 목록."""
+    import json
+    try:
+        resp = client(timeout_s).chat.completions.create(
+            model=settings.qwen_chat_model or "", max_tokens=200, extra_body=EXTRA_BODY,
+            messages=[{"role": "system", "content": DECOMPOSE_PROMPT}, {"role": "user", "content": question}])
+    except Exception:
+        return [], 0, 0
+    text = (resp.choices[0].message.content or "").strip()
+    text = text[text.find("["): text.rfind("]") + 1] if "[" in text else ""
+    try:
+        subs = [q.strip() for q in json.loads(text) if isinstance(q, str) and q.strip()][:2]
+    except ValueError:
+        subs = []
+    u = resp.usage
+    return subs, (u.prompt_tokens if u else 0), (u.completion_tokens if u else 0)

@@ -23,6 +23,7 @@ LINES = [
     "(참고) 서비스 경로: Agent lite retrieve(hybrid) + 장치 3개",
     "③ 인용 검증기 수정 후: AutoRAG Agent(MinSync sparse) + 장치 3개",
     "(참고) 서비스 경로 인용 검증기 수정 후: Agent lite retrieve(hybrid) + 장치 3개",
+    "Ⓐ 질문 분해: ③ + 다단계 질문 분해(하위 질문 2개, Agent 호출 2회)",
 ]
 STATE_FILE = RESULTS_DIR / "state.json"   # τ, ④·⑤ 상태, 표 아래 메모
 

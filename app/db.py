@@ -165,6 +165,15 @@ CREATE TABLE IF NOT EXISTS eval_results (
 );
 CREATE INDEX IF NOT EXISTS idx_eval_results_run ON eval_results(eval_run_id);
 
+CREATE TABLE IF NOT EXISTS decompositions (
+    id INTEGER PRIMARY KEY,
+    query_id INTEGER NOT NULL UNIQUE REFERENCES queries(id),
+    sub_questions_json TEXT NOT NULL,       -- 하위 질문 목록
+    calls_json TEXT NOT NULL,               -- 하위 질문별 Agent 호출(검색기, 지연 ms, 결과 수)
+    input_tokens INTEGER,
+    output_tokens INTEGER
+);
+
 CREATE TABLE IF NOT EXISTS answer_cache (
     key TEXT PRIMARY KEY,
     answer_id INTEGER NOT NULL REFERENCES answers(id),

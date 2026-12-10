@@ -514,8 +514,13 @@
       const cite = k.citation_ok == null ? "해당 없음(생성 답 없음)"
         : `${k.citation_ok ? '<span class="ok">통과</span>' : '<span class="ng">실패</span>'} (인용 [${[...k.cited, ...k.tools.map((_, i) => "T" + (i + 1))].join(", ") || "없음"}], 답의 숫자가 인용 원문·표 조회 결과에 있는지 대조)`;
       const tools = k.tools.length ? k.tools.map(x => `${esc(x.tool)} → ${esc(x.doc || "")}`).join(", ") : "사용 안 함";
+      const dc = t.decomposition;
+      const agentStep = dc
+        ? `<li><span class="n">1</span><div><b>질문 분해(Qwen) → AutoRAG Agent 호출 ${dc.calls.length}회</b><span>${dc.calls.map((c, i) => `하위 질문 ${i + 1}: "${esc(c.question)}" → ${esc(r.engine)}, ${sec(c.ms)}, ${c.hits}개`).join("<br>")}<br>합친 근거(중복 제거): ${r.depth}개 기록, 상위 3개: ${top}<br>분해 토큰: 입력 ${dc.input_tokens} / 출력 ${dc.output_tokens}</span></div></li>`
+        : `<li><span class="n">1</span><div><b>${esc(r.engine)} 호출</b><span>방식 ${esc(r.method || "-")}, 검색 ${sec(r.retrieval_ms)}, ${r.depth}개 기록. 상위 3개: ${top}</span></div></li>`;
       return `<ol class="steps">
-        <li><span class="n">1</span><div><b>${esc(r.engine)} 호출</b><span>방식 ${esc(r.method || "-")}, 검색 ${sec(r.retrieval_ms)}, ${r.depth}개 기록. 상위 3개: ${top}</span></div></li>
+        ${agentStep}
+        <li hidden><span class="n">1</span><div><b>${esc(r.engine)} 호출</b><span>방식 ${esc(r.method || "-")}, 검색 ${sec(r.retrieval_ms)}, ${r.depth}개 기록. 상위 3개: ${top}</span></div></li>
         <li><span class="n">2</span><div><b>Qwen 호출</b><span>${g.model ? `${esc(g.model)}, 입력 ${g.input_tokens}토큰 / 출력 ${g.output_tokens}토큰, 전체 ${sec(g.latency_ms)}` : "호출 안 함"}${g.error_code ? `, 오류 ${esc(g.error_code)}` : ""}</span></div></li>
         <li><span class="n">3</span><div><b>장치 3개 판정</b><span>거절 검증(1위 근거 bge-m3 코사인): ${cos}<br>모델 NOT_FOUND: ${k.not_found ? '<span class="ng">예</span>' : "아니요"}<br>인용 검증: ${cite}<br>표 조회 도구: ${tools}</span></div></li>
       </ol>`;

@@ -25,10 +25,13 @@ class Config:
     tau: float | None = settings.refuse_cos_tau
     depth: int = settings.retrieve_depth
     timeout_s: float = 10.0
+    decompose: bool = False      # 다단계 질문 분해(서비스 /ask는 켬, 러너는 --decompose on일 때만)
+    decompose_top_k: int = 8
 
     def as_dict(self) -> dict:
         return {"retriever": self.retriever, "method": self.method, "guards": "on" if self.guards else "off",
-                "top_k": self.top_k, "tau": self.tau, "depth": self.depth}
+                "top_k": self.top_k, "tau": self.tau, "depth": self.depth,
+                "decompose": "on" if self.decompose else "off"}
 
 
 @dataclass
@@ -75,19 +78,43 @@ def answer(conn: sqlite3.Connection, question: str, cfg: Config, source: str = "
         tool_results = tools.supporting(question)
 
     retrieval = Retrieval(retriever=cfg.retriever)
+    decomp: dict | None = None
     if reuse_query_id is not None:
         rows = [dict(r) for r in conn.execute(
             """SELECT chunk_id, rank, score, dense_cos, method, vector_rank, sparse_rank
                FROM retrievals WHERE query_id = ?""", (reuse_query_id,))]
     elif clarify is None and cfg.retriever != "none":
-        retrieval = search(question, cfg.depth, {"retriever": cfg.retriever, "method": cfg.method})
-        with conn:  # Agent 청크는 질문과 무관한 색인 내용이라 먼저 upsert해 둔다
-            upsert_chunks(conn, retrieval)
+        # 다단계형(규정형인데 입학년도·학과가 있어 표 행과 다른 규정을 이어야 하는 질문)이면 하위 질문으로 나눠 따로 검색한다
+        subs: list[str] = []
+        if cfg.decompose and cfg.guards and route == "rule" and tool_results:
+            subs, d_in, d_out = gen.decompose(question, timeout_s=cfg.timeout_s)
+        if subs:
+            parts = [search(sq, cfg.depth, {"retriever": cfg.retriever, "method": cfg.method}) for sq in subs]
+            with conn:
+                for part in parts:
+                    upsert_chunks(conn, part)
+            merged, seen = [], set()
+            for i in range(cfg.depth):  # 하위 질문 결과를 번갈아 합치고 같은 청크는 한 번만
+                for part in parts:
+                    if i < len(part.hits) and part.hits[i].chunk_id not in seen:
+                        seen.add(part.hits[i].chunk_id)
+                        merged.append(part.hits[i])
+            merged = merged[: cfg.depth]
+            for rank, h in enumerate(merged, 1):
+                h.rank = rank
+            retrieval = Retrieval(merged, sum(p_.retrieval_ms for p_ in parts), cfg.retriever, parts[0].method)
+            decomp = {"subs": subs, "in": d_in, "out": d_out,
+                      "calls": [{"question": sq, "retriever": cfg.retriever, "ms": round(p_.retrieval_ms, 1),
+                                 "hits": len(p_.hits)} for sq, p_ in zip(subs, parts)]}
+        else:
+            retrieval = search(question, cfg.depth, {"retriever": cfg.retriever, "method": cfg.method})
+            with conn:  # Agent 청크는 질문과 무관한 색인 내용이라 먼저 upsert해 둔다
+                upsert_chunks(conn, retrieval)
         rows = retrieval_rows(retrieval)
     else:
         rows = []
     hits = _hits(conn, rows)
-    passed = hits[: cfg.top_k]
+    passed = hits[: (cfg.decompose_top_k if decomp else cfg.top_k)]
     index_config_id = passed[0]["index_config_id"] if passed else None
     for i, t in enumerate(tool_results, 1):
         t["marker"] = f"T{i}"
@@ -142,13 +169,19 @@ def answer(conn: sqlite3.Connection, question: str, cfg: Config, source: str = "
             )
             tool_sources.append({"kind": "tool", "marker": t["marker"], "doc": doc["path"] if doc else t["doc_code"],
                                  "title": t["title"], "url": doc["source_url"] if doc else None, "text": t["text"]})
+        if decomp:
+            conn.execute(
+                "INSERT INTO decompositions(query_id, sub_questions_json, calls_json, input_tokens, output_tokens) VALUES (?, ?, ?, ?, ?)",
+                (query_id, json.dumps(decomp["subs"], ensure_ascii=False), json.dumps(decomp["calls"], ensure_ascii=False),
+                 decomp["in"], decomp["out"]))
         latency_ms = (time.perf_counter() - t0) * 1000
         conn.execute(
             """INSERT INTO answers(query_id, index_config_id, text, refused, refuse_reason, input_tokens, output_tokens,
                                    latency_ms, retrieval_ms, model, prompt_version, error_code)
                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             (query_id, index_config_id, text, int(refused), reason,
-             g.input_tokens if g else 0, g.output_tokens if g else 0, latency_ms,
+             (g.input_tokens or 0 if g else 0) + (decomp["in"] if decomp else 0),
+             (g.output_tokens or 0 if g else 0) + (decomp["out"] if decomp else 0), latency_ms,
              None if reuse_query_id is not None else round(retrieval.retrieval_ms, 1),
              g.model if g else None, settings.prompt_version, error_code),
         )

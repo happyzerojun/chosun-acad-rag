@@ -43,7 +43,7 @@ def meta() -> dict:
 def ask(body: AskIn) -> dict:
     # 서비스 검색 = Agent lite retrieve(RETRIEVER 기본 agent_cli), 장치 3개 on, Qwen 10초 타임아웃
     cfg = Config(retriever=settings.retriever, method=settings.method, guards=settings.guards,
-                 top_k=settings.top_k, tau=settings.refuse_cos_tau, timeout_s=10.0)
+                 top_k=settings.top_k, tau=settings.refuse_cos_tau, timeout_s=10.0, decompose=True)
     with _lock:
         r = answer(conn(), body.question.strip(), cfg, source="user")
     return {
@@ -77,11 +77,16 @@ def trace(query_id: int) -> dict:
             """SELECT t.tool_name, t.args_json, d.path AS doc FROM tool_calls t
                LEFT JOIN documents d ON d.id = t.source_document_id WHERE t.query_id = ?""", (query_id,)).fetchall()
         route = c.execute("SELECT predicted_qtype FROM queries WHERE id = ?", (query_id,)).fetchone()[0]
+        dec = c.execute("SELECT * FROM decompositions WHERE query_id = ?", (query_id,)).fetchone()
     cos1 = rows[0]["dense_cos"] if rows else None
     tau = settings.refuse_cos_tau
     reason = a["refuse_reason"]
+    import json as _json
     return {
         "route": route,
+        "decomposition": None if dec is None else {
+            "sub_questions": _json.loads(dec["sub_questions_json"]), "calls": _json.loads(dec["calls_json"]),
+            "input_tokens": dec["input_tokens"], "output_tokens": dec["output_tokens"]},
         "retrieval": {
             "engine": "AutoRAG Agent lite retrieve" if settings.retriever == "agent_cli" else f"AutoRAG Agent MinSync {settings.method}",
             "method": rows[0]["method"] if rows else None,

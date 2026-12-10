@@ -447,6 +447,7 @@ def main() -> None:
     p.add_argument("--reuse-retrieval-from", type=int, help="이 run의 retrievals를 다시 쓰고 생성만 다시 돈다")
     p.add_argument("--label")
     p.add_argument("--timeout", type=float, default=30.0)
+    p.add_argument("--decompose", default="off", choices=["on", "off"], help="다단계 질문 분해")
     a = p.parse_args()
     if a.chunk_size != settings.chunk_size:
         raise SystemExit("chunk-size는 CHUNK_SIZE 환경 변수로 적재한 값과 같아야 한다")
@@ -458,7 +459,7 @@ def main() -> None:
         print(report(a.report, a.tau).relative_to(ROOT))
         return
     cfg = Config(retriever=a.retriever, method=a.method, guards=a.guards == "on", top_k=a.top_k, tau=a.tau,
-                 timeout_s=a.timeout)
+                 timeout_s=a.timeout, decompose=a.decompose == "on")
     codes = a.ids.split(",") if a.ids else None
     label = a.label or f"{a.retriever}/{a.method}/guards {a.guards}"
     base = a.reuse_retrieval_from
