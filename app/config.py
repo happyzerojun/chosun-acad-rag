@@ -67,7 +67,7 @@ def load_settings() -> Settings:
         retrieve_depth=int(_env("RETRIEVE_DEPTH", "10")),
         top_k=int(_env("TOP_K", "5")),
         method=_env("METHOD", "sparse"),
-        retriever=_env("RETRIEVER", "agent"),
+        retriever=_env("RETRIEVER", "agent_cli"),
         guards=_env("GUARDS", "on") == "on",
         # 거절 문턱은 평가로 정한다. 정하기 전에는 비워 둔다.
         refuse_cos_tau=float(tau) if tau else None,
